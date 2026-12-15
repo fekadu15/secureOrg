@@ -59,10 +59,10 @@ export const MyProfilePage: React.FC = () => {
     <div className="space-y-space-lg max-w-3xl">
       <div>
         <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-          User Identity & Profile
+          My Profile
         </h1>
         <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-          Manage your organizational profile credentials, biometric/TOTP factor, and active session tokens.
+          Update your profile, password, and multi-factor authentication settings.
         </p>
       </div>
 
@@ -109,7 +109,7 @@ export const MyProfilePage: React.FC = () => {
           <div>
             <h3 className="font-title-md text-on-surface font-bold">Multi-Factor Authentication (TOTP)</h3>
             <p className="text-[13px] text-on-surface-variant mt-0.5 leading-relaxed">
-              Require a 6-digit Time-Based One-Time Password from Google Authenticator on every sign-in.
+              Add an extra layer of security with a 6-digit code from your authenticator app.
             </p>
             <div className="mt-2">
               {user?.mfaEnabled ? (
@@ -138,7 +138,7 @@ export const MyProfilePage: React.FC = () => {
       {/* Profile & Password Form */}
       <div className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 p-space-lg">
         <h3 className="font-title-md text-on-surface font-bold pb-space-sm border-b border-outline-variant/20 mb-space-md">
-          Update Profile & Master Password
+          Update Profile & Password
         </h3>
 
         <form onSubmit={handleUpdate} className="space-y-space-md text-[13px]">
@@ -168,23 +168,23 @@ export const MyProfilePage: React.FC = () => {
 
           <div className="pt-space-sm border-t border-outline-variant/20 space-y-space-md">
             <span className="font-bold text-[13px] text-secondary uppercase tracking-wider block">
-              Change Master Password (Optional)
+              Change Password (Optional)
             </span>
 
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Current Master Password</label>
+              <label className="text-[12px] font-semibold text-on-surface">Current Password</label>
               <input
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Required only when changing password"
+                placeholder="Required to change password"
                 className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
               <div className="flex flex-col space-y-1">
-                <label className="text-[12px] font-semibold text-on-surface">New Master Password (Min 12 Chars)</label>
+                <label className="text-[12px] font-semibold text-on-surface">New Password (Min 12 Chars)</label>
                 <input
                   type="password"
                   value={newPassword}

@@ -60,10 +60,10 @@ export const SecurityAlertsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Security Incident & Threat Alerts
+            Security Alerts
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Real-time heuristic anomaly detection, lockout monitoring, and SOC incident triage.
+            Anomaly detection, lockout monitoring, and alert triage.
           </p>
         </div>
       </div>
@@ -192,21 +192,21 @@ export const SecurityAlertsPage: React.FC = () => {
                 onChange={(e) => setTargetStatus(e.target.value as AlertStatus)}
                 className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none"
               >
-                <option value="NEW">NEW (Unacknowledged)</option>
-                <option value="ACKNOWLEDGED">ACKNOWLEDGED (Under Observation)</option>
-                <option value="INVESTIGATING">INVESTIGATING (SOC Active Investigation)</option>
-                <option value="RESOLVED">RESOLVED (Threat Mitigated & Closed)</option>
-                <option value="DISMISSED">DISMISSED (Benign False Positive)</option>
+                <option value="NEW">NEW</option>
+                <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
+                <option value="INVESTIGATING">INVESTIGATING</option>
+                <option value="RESOLVED">RESOLVED</option>
+                <option value="DISMISSED">DISMISSED</option>
               </select>
             </div>
 
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Resolution Notes & Findings</label>
+              <label className="text-[12px] font-semibold text-on-surface">Resolution Notes</label>
               <textarea
                 rows={3}
                 value={resolutionNotes}
                 onChange={(e) => setResolutionNotes(e.target.value)}
-                placeholder="Document SOC investigation findings, containment steps taken..."
+                placeholder="Notes on how the alert was resolved or dismissed..."
                 className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
               />
             </div>
@@ -224,7 +224,7 @@ export const SecurityAlertsPage: React.FC = () => {
                 disabled={isUpdating}
                 className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold text-[13px] hover:bg-primary-container disabled:opacity-50"
               >
-                {isUpdating ? 'Saving...' : 'Update Threat Status'}
+                {isUpdating ? 'Saving...' : 'Update Status'}
               </button>
             </div>
           </form>
@@ -233,3 +233,4 @@ export const SecurityAlertsPage: React.FC = () => {
     </div>
   );
 };
+

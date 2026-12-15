@@ -19,10 +19,10 @@ export const OrganizationalUnitsPage: React.FC = () => {
     <div className="space-y-space-lg">
       <div>
         <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-          Organizational Units & Hierarchy
+          Organizational Units
         </h1>
         <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-          Departmental structures for identity scoping, manager delegation, and policy boundary management.
+          Departments and teams within the organization.
         </p>
       </div>
 
@@ -48,7 +48,7 @@ export const OrganizationalUnitsPage: React.FC = () => {
                 </div>
                 <h3 className="font-title-md text-title-md text-on-surface font-bold mt-2">{unit.name}</h3>
                 <p className="font-body-sm text-[13px] text-on-surface-variant mt-1 leading-relaxed">
-                  {unit.description || 'Organizational operational unit.'}
+                  {unit.description || 'No description provided.'}
                 </p>
               </div>
 

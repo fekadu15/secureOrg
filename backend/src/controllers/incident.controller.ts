@@ -61,7 +61,12 @@ export class IncidentController {
     }
 
     const data = createIncidentSchema.parse(req.body);
-    const trackingNumber = `INC-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // Generate a collision-resistant tracking number using timestamp + random suffix
+    const year = new Date().getFullYear();
+    const suffix = Date.now().toString(36).toUpperCase().slice(-4) +
+      Math.random().toString(36).toUpperCase().slice(2, 6);
+    const trackingNumber = `INC-${year}-${suffix}`;
 
     const incident = await prisma.incident.create({
       data: {

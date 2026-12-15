@@ -10,6 +10,7 @@ export const MfaEnrollmentPage: React.FC = () => {
 
   const [step, setStep] = useState<'scan' | 'recovery'>('scan');
   const [secret, setSecret] = useState('');
+  const [tempSetupToken, setTempSetupToken] = useState('');
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
@@ -29,12 +30,13 @@ export const MfaEnrollmentPage: React.FC = () => {
 
         if (!isActive) return;
 
-        if (!res.secret || !res.qrCodeDataUrl) {
+        if (!res.secret || !res.qrCodeDataUrl || !res.tempSetupToken) {
           throw new Error('The server returned incomplete MFA enrollment information.');
         }
 
         setSecret(res.secret);
         setQrCodeUrl(res.qrCodeDataUrl);
+        setTempSetupToken(res.tempSetupToken);
       } catch (err: unknown) {
         if (!isActive) return;
 
@@ -50,7 +52,7 @@ export const MfaEnrollmentPage: React.FC = () => {
       }
     };
 
-    initiateEnrollment();
+    void initiateEnrollment();
 
     return () => {
       isActive = false;
@@ -80,7 +82,7 @@ export const MfaEnrollmentPage: React.FC = () => {
 
     if (isVerifying) return;
 
-    if (!secret || !qrCodeUrl) {
+    if (!tempSetupToken || !secret || !qrCodeUrl) {
       setErrorMsg('MFA enrollment information is unavailable. Please reload the page.');
       return;
     }
@@ -95,7 +97,7 @@ export const MfaEnrollmentPage: React.FC = () => {
 
     try {
       const res = await authApi.confirmMfaEnrollment({
-        secret,
+        tempSetupToken,
         verificationCode: verificationCode.trim()
       });
 
@@ -107,14 +109,12 @@ export const MfaEnrollmentPage: React.FC = () => {
 
       setRecoveryCodes(res.recoveryCodes);
       setStep('recovery');
+      setSecret('');
+      setTempSetupToken('');
+      setQrCodeUrl('');
+      setVerificationCode('');
 
-      try {
-        await refreshUser();
-      } catch {
-        setErrorMsg(
-          'MFA was enabled successfully, but your profile could not be refreshed. Your recovery codes are still available below.'
-        );
-      }
+      await refreshUser();
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error
@@ -158,7 +158,7 @@ export const MfaEnrollmentPage: React.FC = () => {
       a.click();
       a.remove();
 
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       setCodesDownloaded(true);
       setErrorMsg('');
@@ -195,12 +195,11 @@ export const MfaEnrollmentPage: React.FC = () => {
 
               <div>
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                  Enroll Multi-Factor Authentication (TOTP)
+                  Set Up Two-Factor Authentication
                 </h2>
 
                 <p className="font-body-sm text-[13px] text-on-surface-variant">
-                  Protect your enterprise credentials using Google Authenticator,
-                  Microsoft Authenticator, or 1Password.
+                  Use an authenticator app like Google Authenticator or Microsoft Authenticator.
                 </p>
               </div>
             </div>
@@ -222,7 +221,7 @@ export const MfaEnrollmentPage: React.FC = () => {
               <div className="py-12 flex justify-center">
                 <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
               </div>
-            ) : !secret || !qrCodeUrl ? (
+            ) : !secret || !qrCodeUrl || !tempSetupToken ? (
               <div className="py-8 text-center space-y-4">
                 <p className="text-sm text-on-surface-variant">
                   MFA enrollment could not be initialized.
@@ -255,12 +254,11 @@ export const MfaEnrollmentPage: React.FC = () => {
 
                   <div className="space-y-space-sm">
                     <span className="text-[12px] font-bold text-on-surface uppercase tracking-wider block">
-                      Manual Secret Key
+                      Manual Entry Key
                     </span>
 
                     <p className="text-[12px] text-on-surface-variant">
-                      If you cannot scan the QR code, enter this base32 secret
-                      manually into your authenticator app:
+                      If you can't scan the QR code, enter this key manually in your authenticator app:
                     </p>
 
                     <div className="flex items-center gap-2">
@@ -285,8 +283,7 @@ export const MfaEnrollmentPage: React.FC = () => {
                       className="text-[13px] font-semibold text-on-surface"
                       htmlFor="totp-code"
                     >
-                      Enter the 6-digit code shown in your authenticator app to
-                      confirm setup:
+                      Enter the 6-digit code from your authenticator app:
                     </label>
 
                     <input
@@ -297,9 +294,7 @@ export const MfaEnrollmentPage: React.FC = () => {
                       maxLength={6}
                       required
                       value={verificationCode}
-                      onChange={(e) =>
-                        handleVerificationCodeChange(e.target.value)
-                      }
+                      onChange={e => handleVerificationCodeChange(e.target.value)}
                       placeholder="000000"
                       aria-invalid={Boolean(errorMsg)}
                       className="w-full h-12 text-center font-mono text-[22px] tracking-widest bg-surface-container-low border border-outline-variant/30 rounded-lg text-primary focus:outline-none focus:ring-2 focus:ring-secondary"
@@ -339,13 +334,11 @@ export const MfaEnrollmentPage: React.FC = () => {
 
               <div>
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                  MFA Successfully Activated!
+                  MFA Enabled
                 </h2>
 
                 <p className="font-body-sm text-[13px] text-on-surface-variant">
-                  Save your one-time backup recovery codes. If you ever lose
-                  access to your authenticator, these are the only way to recover
-                  your account.
+                  Save your backup recovery codes somewhere safe. If you lose access to your authenticator, these are the only way to recover your account.
                 </p>
               </div>
             </div>
@@ -399,7 +392,7 @@ export const MfaEnrollmentPage: React.FC = () => {
 
             <p className="text-[11px] text-on-surface-variant">
               Store these codes securely. Each code can only be used once.
-              SecureOrg will not show them again after you leave this page.
+              They will not be shown again after you leave this page.
             </p>
           </div>
         )}

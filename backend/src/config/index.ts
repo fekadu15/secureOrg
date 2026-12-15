@@ -41,6 +41,30 @@ const sessionSecret =
   process.env.SESSION_SECRET ||
   'default_session_secret_1234567890';
 
+const smtpHost = process.env.SMTP_HOST?.trim() || '';
+const smtpPort = parseInteger('SMTP_PORT', 587, 1, 65535);
+const smtpSecure = process.env.SMTP_SECURE === 'true';
+const smtpUser = process.env.SMTP_USER || '';
+const smtpPass = process.env.SMTP_PASS || '';
+const emailFrom = process.env.EMAIL_FROM || '';
+
+const smtpValues = [smtpHost, smtpUser, smtpPass, emailFrom];
+const smtpConfigured = smtpValues.every((value) => value.length > 0);
+const smtpPartiallyConfigured =
+  smtpValues.some((value) => value.length > 0) && !smtpConfigured;
+
+if (smtpPartiallyConfigured) {
+  throw new Error(
+    'SMTP configuration is incomplete. Configure SMTP_HOST, SMTP_USER, SMTP_PASS, and EMAIL_FROM.'
+  );
+}
+
+if (isProduction && !smtpConfigured) {
+  throw new Error(
+    'Production requires complete SMTP email configuration.'
+  );
+}
+
 if (isProduction) {
   if (
     jwtSecret ===
@@ -85,12 +109,22 @@ export const config = {
   jwt: {
     secret: jwtSecret,
     accessExpiry: process.env.JWT_ACCESS_EXPIRY || '15m',
-    refreshExpiry: process.env.JWT_REFRESH_EXPIRY || '7d',
+    refreshExpiry: process.env.JWT_REFRESH_EXPIRY || '7d'
   },
 
   crypto: {
     encryptionKey,
-    sessionSecret,
+    sessionSecret
+  },
+
+  email: {
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpUser,
+    smtpPass,
+    emailFrom,
+    smtpConfigured
   },
 
   security: {
@@ -145,12 +179,12 @@ export const config = {
       10,
       1,
       60
-    ),
+    )
   },
 
   webauthn: {
     rpName: process.env.WEBAUTHN_RP_NAME || 'SecureOrg',
     rpID: process.env.WEBAUTHN_RP_ID || 'localhost',
-    origin: process.env.WEBAUTHN_ORIGIN || 'http://localhost:5173',
-  },
+    origin: process.env.WEBAUTHN_ORIGIN || 'http://localhost:5173'
+  }
 };

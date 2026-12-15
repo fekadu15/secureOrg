@@ -109,6 +109,50 @@ export class UserController {
   }
 
   /**
+   * Get current authenticated user's own profile
+   */
+  static async getOwnProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Unauthorized' } });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        status: true,
+        mfaEnabled: true,
+        lastLoginAt: true,
+        createdAt: true,
+        updatedAt: true,
+        unit: {
+          select: { id: true, name: true, code: true }
+        },
+        userRoles: {
+          select: {
+            assignedAt: true,
+            expiresAt: true,
+            role: {
+              select: { id: true, name: true, displayName: true, isPrivileged: true }
+            }
+          }
+        }
+      }
+    });
+
+    if (!user) {
+      res.status(404).json({ success: false, error: { message: 'User not found' } });
+      return;
+    }
+
+    res.status(200).json({ success: true, data: { user } });
+  }
+
+  /**
    * Get single user details by ID
    */
   static async getUserById(req: AuthenticatedRequest, res: Response): Promise<void> {

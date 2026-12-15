@@ -30,7 +30,7 @@ export const ForgotPasswordPage: React.FC = () => {
       }
       setStep('reset');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error requesting password reset.');
+      setErrorMsg(err.message || 'Error sending reset email.');
     } finally {
       setIsSubmitting(false);
     }
@@ -89,12 +89,12 @@ export const ForgotPasswordPage: React.FC = () => {
               <span className="material-symbols-outlined text-[32px]">lock_reset</span>
             </div>
             <h1 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-              Account Recovery
+              Reset Password
             </h1>
             <p className="font-body-md text-on-surface-variant text-[13px] mt-1 max-w-xs">
               {step === 'request'
-                ? 'Enter your work email address to initiate secure credential recovery.'
-                : 'Enter the recovery token and set a new master password.'}
+                ? 'Enter your email address and we\'ll send you a reset link.'
+                : 'Enter the reset token from your email and choose a new password.'}
             </p>
           </div>
 
@@ -109,7 +109,7 @@ export const ForgotPasswordPage: React.FC = () => {
             <form onSubmit={handleRequestToken} className="space-y-space-md">
               <div className="flex flex-col space-y-1">
                 <label className="text-[13px] font-semibold text-on-surface" htmlFor="reset-email">
-                  Work Email Address
+                  Email Address
                 </label>
                 <div className="relative flex items-center">
                   <span className="material-symbols-outlined absolute left-3 text-outline text-[20px] pointer-events-none">
@@ -121,7 +121,7 @@ export const ForgotPasswordPage: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. officer@secureorg.io"
+                    placeholder="you@example.com"
                     className="w-full h-11 pl-10 pr-4 bg-surface-container-low border border-outline-variant/30 rounded-lg text-[14px] text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
                   />
                 </div>
@@ -132,7 +132,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 disabled={isSubmitting}
                 className="w-full h-12 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-bold text-[14px] flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
               >
-                <span>{isSubmitting ? 'Requesting...' : 'Request Recovery Instructions'}</span>
+                <span>{isSubmitting ? 'Requesting...' : 'Send Reset Instructions'}</span>
                 <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
               </button>
             </form>
@@ -141,7 +141,7 @@ export const ForgotPasswordPage: React.FC = () => {
               {simulatedToken && (
                 <div className="p-space-sm rounded-lg bg-surface-container-low border border-secondary-container text-left text-[12px]">
                   <span className="font-bold text-secondary uppercase block text-[11px]">
-                    Academic Recovery Token Simulation:
+                    Reset Token (for testing):
                   </span>
                   <code className="font-mono text-[11px] font-bold text-primary break-all block mt-0.5 select-all">
                     {simulatedToken}
@@ -166,7 +166,7 @@ export const ForgotPasswordPage: React.FC = () => {
 
               <div className="flex flex-col space-y-1">
                 <label className="text-[12px] font-semibold text-on-surface" htmlFor="newPass">
-                  New Master Password (Min 12 Chars)
+                  New Password (Min 12 Chars)
                 </label>
                 <input
                   id="newPass"
@@ -199,14 +199,14 @@ export const ForgotPasswordPage: React.FC = () => {
                 disabled={isSubmitting}
                 className="w-full h-12 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-bold text-[14px] flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
               >
-                <span>{isSubmitting ? 'Resetting...' : 'Save New Password & Invalidate Sessions'}</span>
+                <span>{isSubmitting ? 'Resetting...' : 'Set New Password'}</span>
               </button>
             </form>
           )}
 
           <div className="mt-space-lg text-center pt-space-sm border-t border-outline-variant/30">
             <Link to="/login" className="text-[13px] font-semibold text-secondary hover:text-primary transition-colors">
-              &larr; Return to Sign In
+              &larr; Back to Sign In
             </Link>
           </div>
         </div>
@@ -218,3 +218,4 @@ export const ForgotPasswordPage: React.FC = () => {
     </div>
   );
 };
+

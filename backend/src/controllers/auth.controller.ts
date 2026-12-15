@@ -2,12 +2,20 @@
 import { Request, Response } from 'express';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
+import { AccountStatus, MfaChallengePurpose } from '@prisma/client';
+
+import type {
+  RegistrationResponseJSON,
+  AuthenticationResponseJSON
+} from '@simplewebauthn/server';
+
 import { prisma } from '../utils/prisma.js';
 import { CryptoService } from '../services/crypto.service.js';
 import { TotpService } from '../services/totp.service.js';
 import { AuditService } from '../services/audit.service.js';
+import { EmailService } from '../services/email.service.js';
+import { WebAuthnService } from '../services/webauthn.service.js';
 import { config } from '../config/index.js';
-import { AccountStatus, MfaChallengePurpose, Prisma } from '@prisma/client';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
 const registerSchema = z.object({
@@ -31,7 +39,11 @@ const loginSchema = z.object({
 
 const verifyEmailSchema = z.object({
   email: z.string().email(),
-  token: z.string().min(4)
+  token: z.string().regex(/^\d{6}$/)
+});
+
+const resendVerificationSchema = z.object({
+  email: z.string().email()
 });
 
 const mfaVerifySchema = z.object({
@@ -58,6 +70,20 @@ const resetPasswordSchema = z.object({
     .regex(/[a-z]/)
     .regex(/[0-9]/)
     .regex(/[^A-Za-z0-9]/)
+});
+
+const webAuthnRegistrationVerifySchema = z.object({
+  response: z.any(),
+  credentialName: z.string().trim().min(1).max(100).optional()
+});
+
+const webAuthnAuthenticationOptionsSchema = z.object({
+  email: z.string().email()
+});
+
+const webAuthnAuthenticationVerifySchema = z.object({
+  email: z.string().email(),
+  response: z.any()
 });
 
 const now = () => new Date();
@@ -97,7 +123,7 @@ export class AuthController {
     const passwordHash = await CryptoService.hashPassword(data.password);
     const verificationCode = randomInt(100000, 1000000).toString();
     const verificationToken = CryptoService.sha256(verificationCode);
-    const tokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const tokenExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
     const employeeRole = await prisma.role.findUnique({
       where: { name: 'EMPLOYEE' }
@@ -138,14 +164,28 @@ export class AuthController {
       metadata: { verificationRequired: true }
     });
 
+    try {
+      await EmailService.sendVerificationCode(
+        newUser.email,
+        newUser.fullName,
+        verificationCode
+      );
+    } catch {
+      res.status(503).json({
+        success: false,
+        error: {
+          message: 'Your account was created, but the verification email could not be delivered. Please try resending the verification email.',
+          code: 'VERIFICATION_EMAIL_FAILED'
+        }
+      });
+      return;
+    }
+
     res.status(201).json({
       success: true,
       data: {
-        message: 'Account created successfully. Please verify your email.',
-        email: newUser.email,
-        ...(config.nodeEnv === 'development'
-          ? { verificationCodeSimulation: verificationCode }
-          : {})
+        message: 'Account created successfully. Please check your email for the verification code.',
+        email: newUser.email
       }
     });
   }
@@ -157,23 +197,12 @@ export class AuthController {
       where: { email: email.toLowerCase() }
     });
 
-    if (!user) {
+    if (!user || user.status !== AccountStatus.PENDING_VERIFICATION) {
       res.status(400).json({
         success: false,
         error: {
           message: 'Invalid verification request.',
           code: 'INVALID_VERIFICATION'
-        }
-      });
-      return;
-    }
-
-    if (user.status !== AccountStatus.PENDING_VERIFICATION) {
-      res.status(400).json({
-        success: false,
-        error: {
-          message: 'Account is already verified or in an ineligible state.',
-          code: 'ALREADY_VERIFIED'
         }
       });
       return;
@@ -187,7 +216,7 @@ export class AuthController {
     if (
       !tokenMatches ||
       !user.verificationTokenExpiresAt ||
-      user.verificationTokenExpiresAt < now()
+      user.verificationTokenExpiresAt <= now()
     ) {
       await AuditService.log({
         actorEmail: user.email,
@@ -202,7 +231,7 @@ export class AuthController {
       res.status(400).json({
         success: false,
         error: {
-          message: 'Invalid or expired verification challenge code.',
+          message: 'Invalid or expired verification code.',
           code: 'EXPIRED_VERIFICATION'
         }
       });
@@ -213,7 +242,8 @@ export class AuthController {
       where: {
         id: user.id,
         status: AccountStatus.PENDING_VERIFICATION,
-        verificationToken: user.verificationToken
+        verificationToken: user.verificationToken,
+        verificationTokenExpiresAt: { gt: now() }
       },
       data: {
         status: AccountStatus.ACTIVE,
@@ -233,6 +263,21 @@ export class AuthController {
       return;
     }
 
+    const verifiedUser = await prisma.user.findUnique({
+      where: { id: user.id }
+    });
+
+    if (!verifiedUser || verifiedUser.status !== AccountStatus.ACTIVE) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Account verification could not be completed.',
+          code: 'ACCOUNT_NOT_ACTIVE'
+        }
+      });
+      return;
+    }
+
     await AuditService.log({
       actorId: user.id,
       actorEmail: user.email,
@@ -244,12 +289,131 @@ export class AuthController {
       userAgent: req.get('user-agent')
     });
 
-    res.status(200).json({
+    if (verifiedUser.mfaEnabled) {
+      if (
+        verifiedUser.mfaLockoutUntil &&
+        verifiedUser.mfaLockoutUntil > now()
+      ) {
+        const remainingMinutes = Math.ceil(
+          (verifiedUser.mfaLockoutUntil.getTime() - Date.now()) / 60000
+        );
+
+        res.status(423).json({
+          success: false,
+          error: {
+            message: `MFA is temporarily locked. Try again in ${remainingMinutes} minute(s).`,
+            code: 'MFA_LOCKED',
+            remainingMinutes
+          }
+        });
+        return;
+      }
+
+      const rawChallenge = CryptoService.generateRandomToken(32);
+      const tokenHash = CryptoService.sha256(rawChallenge);
+      const expiresAt = new Date(
+        Date.now() +
+        config.security.mfaChallengeExpiryMinutes * 60 * 1000
+      );
+
+      await prisma.mFAChallenge.create({
+        data: {
+          userId: verifiedUser.id,
+          tokenHash,
+          purpose: MfaChallengePurpose.LOGIN,
+          expiresAt
+        }
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          message: 'Email verified successfully. Complete MFA to sign in.',
+          mfaRequired: true,
+          tempToken: rawChallenge,
+          email: verifiedUser.email
+        }
+      });
+      return;
+    }
+
+    await AuthController.issueUserSession(verifiedUser, req, res);
+  }
+
+  static async resendVerification(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const { email } = resendVerificationSchema.parse(req.body);
+    const normalizedEmail = email.toLowerCase();
+
+    const genericResponse = {
       success: true,
       data: {
-        message: 'Account successfully verified and activated. You can now sign in.'
+        message: 'If an account requires email verification, a new verification code will be sent.'
+      }
+    };
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail }
+    });
+
+    if (!user || user.status !== AccountStatus.PENDING_VERIFICATION) {
+      res.status(200).json(genericResponse);
+      return;
+    }
+
+    const verificationCode = randomInt(100000, 1000000).toString();
+    const verificationToken = CryptoService.sha256(verificationCode);
+    const tokenExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    const updated = await prisma.user.updateMany({
+      where: {
+        id: user.id,
+        status: AccountStatus.PENDING_VERIFICATION
+      },
+      data: {
+        verificationToken,
+        verificationTokenExpiresAt: tokenExpiresAt
       }
     });
+
+    if (updated.count !== 1) {
+      res.status(200).json(genericResponse);
+      return;
+    }
+
+    try {
+      await EmailService.sendVerificationCode(
+        user.email,
+        user.fullName,
+        verificationCode
+      );
+
+      await AuditService.log({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: 'EMAIL_VERIFICATION_RESENT',
+        resource: 'USER',
+        resourceId: user.id,
+        status: 'SUCCESS',
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent')
+      });
+    } catch {
+      await AuditService.log({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: 'EMAIL_VERIFICATION_RESEND_FAILED',
+        resource: 'USER',
+        resourceId: user.id,
+        status: 'FAILURE',
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent')
+      });
+    }
+
+    res.status(200).json(genericResponse);
   }
 
   static async login(req: Request, res: Response): Promise<void> {
@@ -539,19 +703,26 @@ export class AuthController {
     let recoveryRecordId: string | null = null;
 
     if (isRecoveryCode) {
-      const normalizedCode = code.trim().toUpperCase();
-      const codeHash = CryptoService.sha256(normalizedCode);
+      const normalizedCode = code
+        .replace(/-/g, '')
+        .trim()
+        .toUpperCase();
 
-      const recoveryRecord = await prisma.recoveryCode.findFirst({
-        where: {
-          userId: user.id,
-          codeHash,
-          isUsed: false
+      if (/^[A-F0-9]{16}$/.test(normalizedCode)) {
+        const formattedCode = normalizedCode.match(/.{4}/g)!.join('-');
+        const codeHash = CryptoService.sha256(formattedCode);
+
+        const recoveryRecord = await prisma.recoveryCode.findFirst({
+          where: {
+            userId: user.id,
+            codeHash,
+            isUsed: false
+          }
+        });
+
+        if (recoveryRecord) {
+          recoveryRecordId = recoveryRecord.id;
         }
-      });
-
-      if (recoveryRecord) {
-        recoveryRecordId = recoveryRecord.id;
       }
     } else {
       const decryptedSecret = TotpService.decryptSecret(
@@ -720,6 +891,304 @@ export class AuthController {
     await AuthController.issueUserSession(user, req, res);
   }
 
+  // --------------------------------------------------
+  // WebAuthn / FIDO2 security key registration
+  // --------------------------------------------------
+
+  static async generateWebAuthnRegistrationOptions(
+    req: AuthenticatedRequest,
+    res: Response
+  ): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Unauthorized.' }
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id }
+    });
+
+    if (!user || user.status !== AccountStatus.ACTIVE) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Only active accounts can register security keys.',
+          code: 'ACCOUNT_NOT_ACTIVE'
+        }
+      });
+      return;
+    }
+
+    const options = await WebAuthnService.generateRegistrationOptions(
+      user.id,
+      user.email
+    );
+
+    await AuditService.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'WEBAUTHN_REGISTRATION_INITIATED',
+      resource: 'AUTH',
+      status: 'SUCCESS',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    res.status(200).json({
+      success: true,
+      data: options
+    });
+  }
+
+  static async verifyWebAuthnRegistration(
+    req: AuthenticatedRequest,
+    res: Response
+  ): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Unauthorized.' }
+      });
+      return;
+    }
+
+    const { response, credentialName } =
+      webAuthnRegistrationVerifySchema.parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id }
+    });
+
+    if (!user || user.status !== AccountStatus.ACTIVE) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Account is not active.',
+          code: 'ACCOUNT_NOT_ACTIVE'
+        }
+      });
+      return;
+    }
+
+    const credential = await WebAuthnService.verifyRegistration(
+      user.id,
+      response as RegistrationResponseJSON,
+      credentialName
+    );
+
+    await AuditService.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'WEBAUTHN_CREDENTIAL_REGISTERED',
+      resource: 'AUTH',
+      resourceId: credential.id,
+      status: 'SUCCESS',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+      metadata: {
+        credentialName: credential.name,
+        deviceType: credential.deviceType,
+        backedUp: credential.backedUp
+      }
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        message: 'Security key registered successfully.',
+        credential
+      }
+    });
+  }
+
+  // --------------------------------------------------
+  // WebAuthn / FIDO2 authentication
+  // --------------------------------------------------
+
+  static async generateWebAuthnAuthenticationOptions(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const { email } = webAuthnAuthenticationOptionsSchema.parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase() }
+    });
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        error: {
+          message: 'Unable to authenticate with a security key.',
+          code: 'WEBAUTHN_AUTHENTICATION_UNAVAILABLE'
+        }
+      });
+      return;
+    }
+
+    if (
+      user.status === AccountStatus.SUSPENDED ||
+      user.status === AccountStatus.DEACTIVATED ||
+      user.status === AccountStatus.PENDING_VERIFICATION ||
+      (user.lockoutUntil && user.lockoutUntil > now())
+    ) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'This account cannot currently authenticate.',
+          code: 'ACCOUNT_NOT_AVAILABLE'
+        }
+      });
+      return;
+    }
+
+    if (user.mfaLockoutUntil && user.mfaLockoutUntil > now()) {
+      res.status(423).json({
+        success: false,
+        error: {
+          message: 'MFA is temporarily locked.',
+          code: 'MFA_LOCKED'
+        }
+      });
+      return;
+    }
+
+    const options = await WebAuthnService.generateAuthenticationOptions(
+      user.id
+    );
+
+    res.status(200).json({
+      success: true,
+      data: options
+    });
+  }
+
+  static async verifyWebAuthnAuthentication(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const { email, response } =
+      webAuthnAuthenticationVerifySchema.parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase() }
+    });
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        error: {
+          message: 'Security key authentication failed.',
+          code: 'WEBAUTHN_AUTHENTICATION_FAILED'
+        }
+      });
+      return;
+    }
+
+    if (
+      user.status === AccountStatus.SUSPENDED ||
+      user.status === AccountStatus.DEACTIVATED ||
+      user.status === AccountStatus.PENDING_VERIFICATION ||
+      (user.lockoutUntil && user.lockoutUntil > now())
+    ) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'This account cannot currently authenticate.',
+          code: 'ACCOUNT_NOT_AVAILABLE'
+        }
+      });
+      return;
+    }
+
+    if (user.mfaLockoutUntil && user.mfaLockoutUntil > now()) {
+      res.status(423).json({
+        success: false,
+        error: {
+          message: 'MFA is temporarily locked.',
+          code: 'MFA_LOCKED'
+        }
+      });
+      return;
+    }
+
+    await WebAuthnService.verifyAuthentication(
+      user.id,
+      response as AuthenticationResponseJSON
+    );
+
+    const updatedUser = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        failedLoginAttempts: 0,
+        lockoutUntil: null,
+        status:
+          user.status === AccountStatus.LOCKED
+            ? AccountStatus.ACTIVE
+            : user.status
+      }
+    });
+
+    if (updatedUser.status !== AccountStatus.ACTIVE) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'This account is not active.',
+          code: 'ACCOUNT_NOT_ACTIVE'
+        }
+      });
+      return;
+    }
+
+    await AuditService.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'WEBAUTHN_AUTHENTICATION_SUCCESS',
+      resource: 'AUTH',
+      status: 'SUCCESS',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    if (user.mfaEnabled) {
+      const rawChallenge = CryptoService.generateRandomToken(32);
+      const tokenHash = CryptoService.sha256(rawChallenge);
+      const expiresAt = new Date(
+        Date.now() +
+        config.security.mfaChallengeExpiryMinutes * 60 * 1000
+      );
+
+      await prisma.mFAChallenge.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          purpose: MfaChallengePurpose.LOGIN,
+          expiresAt
+        }
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          mfaRequired: true,
+          tempToken: rawChallenge,
+          email: user.email,
+          message: 'Security key verified. Complete MFA to sign in.'
+        }
+      });
+      return;
+    }
+
+    await AuthController.issueUserSession(updatedUser, req, res);
+  }
+
+  // --------------------------------------------------
+  // Shared session creation
+  // --------------------------------------------------
+
   private static async issueUserSession(
     user: { id: string },
     req: Request,
@@ -854,6 +1323,10 @@ export class AuthController {
       }
     });
   }
+
+  // --------------------------------------------------
+  // TOTP MFA enrollment and management
+  // --------------------------------------------------
 
   static async initiateMfaEnrollment(
     req: AuthenticatedRequest,
@@ -1109,8 +1582,79 @@ export class AuthController {
     });
   }
 
+  static async disableMfa(
+    req: AuthenticatedRequest,
+    res: Response
+  ): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Unauthorized' }
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id }
+    });
+
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        error: { message: 'User not found' }
+      });
+      return;
+    }
+
+    if (!user.mfaEnabled) {
+      res.status(400).json({
+        success: false,
+        error: {
+          message: 'MFA is not currently enabled on this account.'
+        }
+      });
+      return;
+    }
+
+    await prisma.$transaction([
+      prisma.mFAFactor.deleteMany({ where: { userId: req.user.id } }),
+      prisma.recoveryCode.deleteMany({ where: { userId: req.user.id } }),
+      prisma.mFAChallenge.deleteMany({ where: { userId: req.user.id } }),
+      prisma.user.update({
+        where: { id: req.user.id },
+        data: {
+          mfaEnabled: false,
+          mfaFailedAttempts: 0,
+          mfaLockoutUntil: null
+        }
+      })
+    ]);
+
+    await AuditService.log({
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      action: 'MFA_DISABLED',
+      resource: 'MFA',
+      status: 'SUCCESS',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        message: 'MFA has been disabled. Your account is now protected by password only.'
+      }
+    });
+  }
+
+  // --------------------------------------------------
+  // Password reset
+  // --------------------------------------------------
+
   static async forgotPassword(req: Request, res: Response): Promise<void> {
     const { email } = forgotPasswordSchema.parse(req.body);
+
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() }
     });
@@ -1138,10 +1682,22 @@ export class AuthController {
         userAgent: req.get('user-agent')
       });
 
+      try {
+        await EmailService.sendPasswordResetEmail(
+          user.email,
+          user.fullName,
+          resetToken
+        );
+      } catch {
+        console.error(
+          `[EmailService] Failed to send password reset email to ${user.email}`
+        );
+      }
+
       res.status(200).json({
         success: true,
         data: {
-          message: 'If an active account exists, password reset instructions have been issued.',
+          message: 'If an active account exists, password reset instructions have been sent.',
           ...(config.nodeEnv === 'development'
             ? { resetTokenSimulation: resetToken }
             : {})
@@ -1153,7 +1709,7 @@ export class AuthController {
     res.status(200).json({
       success: true,
       data: {
-        message: 'If an active account exists, password reset instructions have been issued.'
+        message: 'If an active account exists, password reset instructions have been sent.'
       }
     });
   }
@@ -1233,6 +1789,10 @@ export class AuthController {
       }
     });
   }
+
+  // --------------------------------------------------
+  // Logout and session management
+  // --------------------------------------------------
 
   static async logout(
     req: AuthenticatedRequest,

@@ -79,10 +79,10 @@ export const BackupRecoveryPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Resilience, Backup & Recovery Console
+            Backup & Recovery
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Cryptographically encrypted backups (AES-256-GCM), 3-2-1 storage verification, and isolated restore drills.
+            Manage encrypted backups and run restore Restore Tests.
           </p>
         </div>
         <button
@@ -91,7 +91,7 @@ export const BackupRecoveryPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary text-on-primary font-bold text-[13px] shadow-sm hover:bg-primary-container transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
-          <span>Trigger Encrypted Backup</span>
+          <span>Create Backup</span>
         </button>
       </div>
 
@@ -118,7 +118,7 @@ export const BackupRecoveryPage: React.FC = () => {
             <span className="material-symbols-outlined text-secondary text-[18px]">history</span>
           </div>
           <span className="text-[22px] font-bold text-on-surface block">24 Hours</span>
-          <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Maximum permissible data loss</span>
+          <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Max permissible data loss</span>
         </div>
 
         <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm">
@@ -127,25 +127,25 @@ export const BackupRecoveryPage: React.FC = () => {
             <span className="material-symbols-outlined text-secondary text-[18px]">timer</span>
           </div>
           <span className="text-[22px] font-bold text-on-surface block">4 Hours</span>
-          <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Maximum service restoration window</span>
+          <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Max service restoration time</span>
         </div>
 
         <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm">
           <div className="flex items-center justify-between text-on-surface-variant text-[12px] mb-1 font-semibold">
-            <span>Encryption Standard</span>
+            <span>Encryption</span>
             <span className="material-symbols-outlined text-secondary text-[18px]">lock</span>
           </div>
           <span className="text-[20px] font-bold text-primary block">AES-256-GCM</span>
-          <span className="text-[11px] text-on-surface-variant font-medium mt-1 block">Authenticated data-at-rest cipher</span>
+          <span className="text-[11px] text-on-surface-variant font-medium mt-1 block">Data-at-rest encryption</span>
         </div>
 
         <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm">
           <div className="flex items-center justify-between text-on-surface-variant text-[12px] mb-1 font-semibold">
-            <span>3-2-1 Rule Protocol</span>
+            <span>3-2-1 Rule</span>
             <span className="material-symbols-outlined text-secondary text-[18px]">inventory_2</span>
           </div>
           <span className="text-[20px] font-bold text-secondary block">Compliant</span>
-          <span className="text-[11px] text-on-surface-variant font-medium mt-1 block">3 copies, 2 media types, 1 offsite</span>
+          <span className="text-[11px] text-on-surface-variant font-medium mt-1 block">3 copies, 2 media, 1 offsite</span>
         </div>
       </div>
 
@@ -155,14 +155,14 @@ export const BackupRecoveryPage: React.FC = () => {
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="bg-surface-container-low/60 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-3 px-4">Artifact Filename</th>
+                <th className="py-3 px-4">Filename</th>
                 <th className="py-3 px-4">Backup Type</th>
                 <th className="py-3 px-4">Size</th>
                 <th className="py-3 px-4">Encryption</th>
-                <th className="py-3 px-4">SHA-256 Checksum</th>
+                <th className="py-3 px-4">Checksum</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Created At</th>
-                <th className="py-3 px-4 text-right">Verification Drill</th>
+                <th className="py-3 px-4 text-right">Restore Test</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/20">
@@ -176,7 +176,7 @@ export const BackupRecoveryPage: React.FC = () => {
               ) : backups.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-on-surface-variant">
-                    No backup records found. Trigger an automated snapshot above.
+                    No backups found. Create a backup to get started.
                   </td>
                 </tr>
               ) : (
@@ -212,7 +212,7 @@ export const BackupRecoveryPage: React.FC = () => {
                         }}
                         className="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-bold text-[11px] border border-outline-variant/30 transition-colors"
                       >
-                        Restore Test Drill
+                        Run Test
                       </button>
                     </td>
                   </tr>
@@ -224,7 +224,7 @@ export const BackupRecoveryPage: React.FC = () => {
       </div>
 
       {/* Trigger Backup Modal */}
-      <Modal isOpen={triggerModalOpen} onClose={() => setTriggerModalOpen(false)} title="Trigger Database Backup">
+      <Modal isOpen={triggerModalOpen} onClose={() => setTriggerModalOpen(false)} title="Create Backup">
         <form onSubmit={handleTriggerBackup} className="space-y-space-md text-[13px]">
           <div className="flex flex-col space-y-1">
             <label className="text-[12px] font-semibold text-on-surface">Backup Type</label>
@@ -233,25 +233,25 @@ export const BackupRecoveryPage: React.FC = () => {
               onChange={(e) => setBackupType(e.target.value as any)}
               className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none"
             >
-              <option value="FULL">FULL Snapshot (Complete Relational Schema & Records)</option>
-              <option value="INCREMENTAL">INCREMENTAL (WAL Diff Archive)</option>
+              <option value="FULL">FULL</option>
+              <option value="INCREMENTAL">INCREMENTAL</option>
             </select>
           </div>
 
           <div className="p-space-sm rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-1 text-[12px]">
-            <strong className="block text-primary font-bold">Cryptographic Protection:</strong>
+            <strong className="block text-primary font-bold">Encryption:</strong>
             <p className="text-on-surface-variant">
-              The backup artifact is encrypted with AES-256-GCM, signed with a SHA-256 integrity checksum, and stored strictly outside public web paths.
+              The backup is encrypted with AES-256-GCM and verified with a SHA-256 checksum.
             </p>
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Administrative Operator Notes</label>
+            <label className="text-[12px] font-semibold text-on-surface">Notes</label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Pre-deployment baseline snapshot before quarterly schema migration..."
+              placeholder="Optional notes about this backup..."
               className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
@@ -269,7 +269,7 @@ export const BackupRecoveryPage: React.FC = () => {
               disabled={isTriggering}
               className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold hover:bg-primary-container disabled:opacity-50"
             >
-              {isTriggering ? 'Creating & Encrypting...' : 'Create Backup Snapshot'}
+              {isTriggering ? 'Creating...' : 'Create Backup'}
             </button>
           </div>
         </form>
@@ -279,7 +279,7 @@ export const BackupRecoveryPage: React.FC = () => {
       <Modal
         isOpen={restoreModalOpen}
         onClose={() => setRestoreModalOpen(false)}
-        title="Execute Restore Drill & Integrity Verification (AT-18)"
+        title="Restore Verification Drill"
       >
         {selectedBackup && (
           <div className="space-y-space-md text-[13px]">
@@ -291,7 +291,7 @@ export const BackupRecoveryPage: React.FC = () => {
                 <strong>Checksum:</strong> <code className="font-mono text-[11px] text-secondary">{selectedBackup.checksum}</code>
               </div>
               <p className="text-on-surface-variant mt-1 text-[12px]">
-                This drill verifies that the encrypted backup artifact can be decrypted with AES-256-GCM, its SHA-256 checksum matches, and internal database records can be reconstructed within the 4-hour RTO.
+                This drill verifies that the encrypted backup artifact can be decrypted with AES-256-GCM, its Checksum matches, and internal database records can be reconstructed within the 4-hour RTO.
               </p>
             </div>
 
@@ -299,11 +299,11 @@ export const BackupRecoveryPage: React.FC = () => {
               <div className="p-space-md rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[20px] text-emerald-700">task_alt</span>
-                  <strong className="font-bold text-[14px]">Restoration Verification Successful</strong>
+                  <strong className="font-bold text-[14px]">Restore Drill Passed</strong>
                 </div>
                 <p className="text-[12px]">{restoreResult.message}</p>
                 <div className="p-2 bg-white rounded-lg border border-emerald-200 font-mono text-[11px]">
-                  <strong>Verified Record Counts:</strong>
+                  <strong>Record Counts:</strong>
                   <pre className="mt-1">{JSON.stringify(restoreResult.restoredDataSummary?.counts || {}, null, 2)}</pre>
                 </div>
               </div>
@@ -323,7 +323,7 @@ export const BackupRecoveryPage: React.FC = () => {
                 disabled={isRestoring}
                 className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold hover:bg-primary-container disabled:opacity-50"
               >
-                {isRestoring ? 'Verifying & Restoring...' : 'Run Isolated Restore Drill'}
+                {isRestoring ? 'Running...' : 'Run Restore Drill'}
               </button>
             </div>
           </div>
@@ -332,3 +332,4 @@ export const BackupRecoveryPage: React.FC = () => {
     </div>
   );
 };
+

@@ -88,10 +88,10 @@ export const IncidentsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Incident Response & Management
+            Incident Management
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Full lifecycle incident handling from detection and triage to containment, eradication, and review.
+            Track and manage security incidents from detection through to resolution.
           </p>
         </div>
         <button
@@ -185,7 +185,7 @@ export const IncidentsPage: React.FC = () => {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Suspicious credential reuse attempt from foreign IP"
+              placeholder="Brief title describing the incident"
               className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
@@ -198,11 +198,11 @@ export const IncidentsPage: React.FC = () => {
                 onChange={(e) => setCategory(e.target.value)}
                 className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none"
               >
-                <option value="UNAUTHORIZED_ACCESS">Unauthorized Access Attempt</option>
-                <option value="DATA_EXFILTRATION">Suspected Data Exfiltration</option>
-                <option value="MALWARE_PHISHING">Phishing / Credential Harvest</option>
-                <option value="PRIVILEGE_ABUSE">Privilege Escalation Abuse</option>
-                <option value="POLICY_VIOLATION">Acceptable Use Policy Breach</option>
+                <option value="UNAUTHORIZED_ACCESS">Unauthorized Access</option>
+                <option value="DATA_EXFILTRATION">Data Exfiltration</option>
+                <option value="MALWARE_PHISHING">Phishing / Malware</option>
+                <option value="PRIVILEGE_ABUSE">Privilege Abuse</option>
+                <option value="POLICY_VIOLATION">Policy Violation</option>
               </select>
             </div>
 
@@ -222,13 +222,13 @@ export const IncidentsPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Detailed Incident Narrative</label>
+            <label className="text-[12px] font-semibold text-on-surface">Description</label>
             <textarea
               required
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe observed anomalous activities, affected systems, log evidence references..."
+              placeholder="Describe what happened, affected systems, and any evidence..."
               className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
@@ -256,7 +256,7 @@ export const IncidentsPage: React.FC = () => {
       <Modal
         isOpen={!!selectedIncident}
         onClose={() => setSelectedIncident(null)}
-        title={`Incident Lifecycle: ${selectedIncident?.trackingNumber}`}
+        title={`Update Incident: ${selectedIncident?.trackingNumber}`}
       >
         {selectedIncident && (
           <form onSubmit={handleUpdateStage} className="space-y-space-md text-[13px]">
@@ -271,18 +271,18 @@ export const IncidentsPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Target Response Lifecycle Stage</label>
+              <label className="text-[12px] font-semibold text-on-surface">Update Status</label>
               <select
                 value={targetStatus}
                 onChange={(e) => setTargetStatus(e.target.value as IncidentStatus)}
                 className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none"
               >
-                <option value="TRIAGED">TRIAGED (Initial SOC Assessment)</option>
-                <option value="CONTAINMENT">CONTAINMENT (Isolate Assets & Lock Accounts)</option>
-                <option value="ERADICATION">ERADICATION (Neutralize Threat Vector)</option>
-                <option value="RECOVERY">RECOVERY (Restore Normal Operations)</option>
-                <option value="POST_INCIDENT_REVIEW">POST_INCIDENT_REVIEW (Post-Mortem Lessons)</option>
-                <option value="CLOSED">CLOSED (Resolved & Audited)</option>
+                <option value="TRIAGED">TRIAGED</option>
+                <option value="CONTAINMENT">CONTAINMENT</option>
+                <option value="ERADICATION">ERADICATION</option>
+                <option value="RECOVERY">RECOVERY</option>
+                <option value="POST_INCIDENT_REVIEW">POST_INCIDENT_REVIEW</option>
+                <option value="CLOSED">CLOSED</option>
               </select>
             </div>
 
@@ -298,7 +298,7 @@ export const IncidentsPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Eradication & Recovery Actions</label>
+              <label className="text-[12px] font-semibold text-on-surface">Eradication Notes</label>
               <textarea
                 rows={2}
                 value={eradicationNotes}
@@ -321,7 +321,7 @@ export const IncidentsPage: React.FC = () => {
                 disabled={isUpdating}
                 className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold hover:bg-primary-container disabled:opacity-50"
               >
-                {isUpdating ? 'Saving...' : 'Advance Incident Stage'}
+                {isUpdating ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </form>
@@ -330,3 +330,4 @@ export const IncidentsPage: React.FC = () => {
     </div>
   );
 };
+

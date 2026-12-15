@@ -115,7 +115,7 @@ export const UsersPage: React.FC = () => {
       });
 
       setNotification({
-        message: `Account status for ${selectedUser.email} changed to ${targetStatus}.`,
+        message: `Status for ${selectedUser.email} changed to ${targetStatus}.`,
         type: 'success'
       });
       setStatusModalOpen(false);
@@ -134,10 +134,10 @@ export const UsersPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            User Management Directory
+            Users
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Administer enterprise accounts, role assignments, organizational units, and state controls.
+            Manage user accounts, roles, and Status.
           </p>
         </div>
         <button
@@ -146,7 +146,7 @@ export const UsersPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary text-on-primary font-bold text-[13px] shadow-sm hover:bg-primary-container transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]">person_add</span>
-          <span>Invite / Create User</span>
+          <span>Add User</span>
         </button>
       </div>
 
@@ -189,7 +189,7 @@ export const UsersPage: React.FC = () => {
             }}
             className="h-10 px-3 bg-surface-container-low border border-outline-variant/30 rounded-lg text-[13px] text-on-surface focus:outline-none"
           >
-            <option value="">All Account Statuses</option>
+            <option value="">All Statuses</option>
             <option value="ACTIVE">ACTIVE</option>
             <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
             <option value="SUSPENDED">SUSPENDED</option>
@@ -205,7 +205,7 @@ export const UsersPage: React.FC = () => {
             }}
             className="h-10 px-3 bg-surface-container-low border border-outline-variant/30 rounded-lg text-[13px] text-on-surface focus:outline-none"
           >
-            <option value="">All Organizational Units</option>
+            <option value="">All Units</option>
             {units.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
@@ -221,12 +221,12 @@ export const UsersPage: React.FC = () => {
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="bg-surface-container-low/60 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-3 px-4">User Identity</th>
+                <th className="py-3 px-4">User</th>
                 <th className="py-3 px-4">Primary Role</th>
                 <th className="py-3 px-4">Organizational Unit</th>
                 <th className="py-3 px-4 text-center">MFA</th>
-                <th className="py-3 px-4">Account Status</th>
-                <th className="py-3 px-4">Last Activity</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4">Last Login</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -235,13 +235,13 @@ export const UsersPage: React.FC = () => {
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-on-surface-variant">
                     <div className="inline-block w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mr-2"></div>
-                    Loading directory...
+                    Loading users...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-on-surface-variant">
-                    No users matching criteria found.
+                    No users found.
                   </td>
                 </tr>
               ) : (
@@ -291,7 +291,7 @@ export const UsersPage: React.FC = () => {
                         <Badge label={u.status} variant={u.status as any} />
                       </td>
                       <td className="py-3 px-4 text-on-surface-variant text-[12px]">
-                        {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never logged in'}
+                        {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
@@ -303,7 +303,7 @@ export const UsersPage: React.FC = () => {
                           }}
                           className="px-2.5 py-1 rounded bg-surface-container-low hover:bg-surface-container text-primary font-bold text-[11px] border border-outline-variant/30 transition-colors"
                         >
-                          Modify State
+                          Change Status
                         </button>
                       </td>
                     </tr>
@@ -343,7 +343,7 @@ export const UsersPage: React.FC = () => {
       </div>
 
       {/* Create User Modal */}
-      <Modal isOpen={createModalOpen} onClose={() => setCreateModalOpen(false)} title="Invite / Create Account">
+      <Modal isOpen={createModalOpen} onClose={() => setCreateModalOpen(false)} title="Add User">
         <form onSubmit={handleCreateUser} className="space-y-space-md">
           <div className="flex flex-col space-y-1">
             <label className="text-[12px] font-semibold text-on-surface">Full Name</label>
@@ -403,7 +403,7 @@ export const UsersPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Initial Master Password</label>
+            <label className="text-[12px] font-semibold text-on-surface">Initial Password</label>
             <input
               type="text"
               required
@@ -411,7 +411,7 @@ export const UsersPage: React.FC = () => {
               onChange={(e) => setNewPassword(e.target.value)}
               className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] font-mono text-primary focus:outline-none focus:ring-2 focus:ring-secondary"
             />
-            <span className="text-[11px] text-on-surface-variant">Min 12 chars with complexity standard</span>
+            <span className="text-[11px] text-on-surface-variant">Must meet password complexity requirements</span>
           </div>
 
           <div className="flex justify-end gap-space-sm pt-space-sm border-t border-outline-variant/30">
@@ -427,43 +427,43 @@ export const UsersPage: React.FC = () => {
               disabled={isCreating}
               className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold text-[13px] hover:bg-primary-container disabled:opacity-50"
             >
-              {isCreating ? 'Provisioning...' : 'Provision User Account'}
+              {isCreating ? 'Creating...' : 'Create Account'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Modify State Modal */}
+      {/* Change Status Modal */}
       <Modal
         isOpen={statusModalOpen}
         onClose={() => setStatusModalOpen(false)}
-        title={`Modify State: ${selectedUser?.email}`}
+        title={`Update Status: ${selectedUser?.email}`}
       >
         <form onSubmit={handleStatusChange} className="space-y-space-md">
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Target Account Status</label>
+            <label className="text-[12px] font-semibold text-on-surface">Target Status</label>
             <select
               value={targetStatus}
               onChange={(e) => setTargetStatus(e.target.value)}
               className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none"
             >
-              <option value="ACTIVE">ACTIVE (Reactivate & Clear Lockout)</option>
-              <option value="SUSPENDED">SUSPENDED (Temporary Administrative Freeze)</option>
-              <option value="LOCKED">LOCKED (Security Lockout)</option>
-              <option value="DEACTIVATED">DEACTIVATED (Revoke Access & Sessions)</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="SUSPENDED">SUSPENDED</option>
+              <option value="LOCKED">LOCKED</option>
+              <option value="DEACTIVATED">DEACTIVATED</option>
             </select>
           </div>
 
           <div className="flex flex-col space-y-1">
             <label className="text-[12px] font-semibold text-on-surface">
-              Administrative Justification / Reason (Audited)
+              Reason
             </label>
             <textarea
               required
               rows={3}
               value={statusReason}
               onChange={(e) => setStatusReason(e.target.value)}
-              placeholder="Provide reason for this state transition (e.g. Employee requested leave, security investigation...)"
+              placeholder="Explain the reason for this status change..."
               className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
@@ -481,7 +481,7 @@ export const UsersPage: React.FC = () => {
               disabled={isUpdatingStatus}
               className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold text-[13px] hover:bg-primary-container disabled:opacity-50"
             >
-              {isUpdatingStatus ? 'Applying...' : 'Enforce State Transition'}
+              {isUpdatingStatus ? 'Saving...' : 'Update Status'}
             </button>
           </div>
         </form>
@@ -489,3 +489,4 @@ export const UsersPage: React.FC = () => {
     </div>
   );
 };
+

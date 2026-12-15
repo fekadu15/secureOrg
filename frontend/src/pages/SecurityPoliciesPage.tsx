@@ -52,10 +52,10 @@ export const SecurityPoliciesPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Security Policies & Digital Acknowledgements
+            Security Policies
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Organizational security governance, acceptable use compliance, and cryptographic employee acknowledgement records.
+            Review and acknowledge organizational security policies.
           </p>
         </div>
       </div>
@@ -177,7 +177,7 @@ export const SecurityPoliciesPage: React.FC = () => {
                     className="w-4 h-4 mt-0.5 rounded text-primary focus:ring-0 cursor-pointer accent-primary"
                   />
                   <span className="text-[12px] text-on-surface leading-tight">
-                    I acknowledge that I have read, understood, and agreed to adhere to this security policy. My digital signature and IP address will be recorded into the cryptographic audit trail.
+                    I have read and agree to this security policy.
                   </span>
                 </label>
               </div>

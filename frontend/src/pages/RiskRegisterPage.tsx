@@ -70,10 +70,10 @@ export const RiskRegisterPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Governance Risk Register
+            Risk Register
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Identify, assess, and treat organizational security vulnerabilities and cyber risks.
+            Track and manage organizational security risks.
           </p>
         </div>
         <button
@@ -137,7 +137,7 @@ export const RiskRegisterPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-on-surface-variant max-w-xs line-clamp-2">
-                      {r.treatmentStrategy || 'Standard baseline controls'}
+                      {r.treatmentStrategy || 'No strategy defined'}
                     </td>
                     <td className="py-3 px-4 text-on-surface-variant text-[12px]">{r.owner || 'Unassigned'}</td>
                   </tr>
@@ -158,7 +158,7 @@ export const RiskRegisterPage: React.FC = () => {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Unauthenticated API access due to misconfigured route guards"
+              placeholder="Brief title for the risk"
               className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
@@ -177,7 +177,7 @@ export const RiskRegisterPage: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-space-sm">
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Likelihood (1 - Rare to 5 - Almost Certain)</label>
+              <label className="text-[12px] font-semibold text-on-surface">Likelihood (1-5)</label>
               <input
                 type="number"
                 min={1}
@@ -190,7 +190,7 @@ export const RiskRegisterPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Impact (1 - Negligible to 5 - Catastrophic)</label>
+              <label className="text-[12px] font-semibold text-on-surface">Impact (1-5)</label>
               <input
                 type="number"
                 min={1}
@@ -204,24 +204,24 @@ export const RiskRegisterPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Risk Narrative & Consequences</label>
+            <label className="text-[12px] font-semibold text-on-surface">Description</label>
             <textarea
               required
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Explain how this threat materializes and the organizational impact..."
+              placeholder="Describe the risk and its potential impact..."
               className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Treatment Strategy & Mitigating Controls</label>
+            <label className="text-[12px] font-semibold text-on-surface">Treatment Strategy</label>
             <textarea
               rows={2}
               value={treatmentStrategy}
               onChange={(e) => setTreatmentStrategy(e.target.value)}
-              placeholder="Document server-side controls, MFA enforcement, rate limits..."
+              placeholder="Describe controls and mitigations..."
               className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none"
             />
           </div>
@@ -247,3 +247,4 @@ export const RiskRegisterPage: React.FC = () => {
     </div>
   );
 };
+

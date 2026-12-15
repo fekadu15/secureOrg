@@ -4,13 +4,16 @@ import { prisma } from '../utils/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AuditService } from '../services/audit.service.js';
 
+const RISK_STATUSES = ['IDENTIFIED', 'ASSESSING', 'TREATING', 'ACCEPTED', 'MITIGATED'] as const;
+type RiskStatus = typeof RISK_STATUSES[number];
+
 const createRiskSchema = z.object({
   title: z.string().min(3),
   category: z.string().min(2),
   description: z.string().min(10),
   likelihood: z.number().int().min(1).max(5),
   impact: z.number().int().min(1).max(5),
-  status: z.string().default('IDENTIFIED'),
+  status: z.enum(RISK_STATUSES).default('IDENTIFIED'),
   owner: z.string().optional(),
   treatmentStrategy: z.string().optional()
 });
@@ -21,7 +24,7 @@ const updateRiskSchema = z.object({
   description: z.string().min(10).optional(),
   likelihood: z.number().int().min(1).max(5).optional(),
   impact: z.number().int().min(1).max(5).optional(),
-  status: z.string().optional(),
+  status: z.enum(RISK_STATUSES).optional(),
   owner: z.string().optional(),
   treatmentStrategy: z.string().optional()
 });

@@ -36,7 +36,7 @@ export const DashboardPage: React.FC = () => {
       <div className="py-24 flex flex-col items-center justify-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-3"></div>
         <span className="font-label-md text-on-surface-variant text-[13px]">
-          Aggregating Security Operations Telemetry...
+          Loading dashboard...
         </span>
       </div>
     );
@@ -57,18 +57,9 @@ export const DashboardPage: React.FC = () => {
     <div className="space-y-space-lg">
       {/* Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-space-sm">
-            <span className="font-label-sm text-[11px] font-bold uppercase text-secondary tracking-wider">
-              01 / Security Posture
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-semibold border border-outline-variant/30">
-              <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
-              Live Database Connected
-            </span>
-          </div>
+        <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Security Operations Overview
+            Dashboard
           </h1>
         </div>
         <div className="flex items-center gap-space-sm">
@@ -81,14 +72,14 @@ export const DashboardPage: React.FC = () => {
             <span className={`material-symbols-outlined text-[18px] ${isRefreshing ? 'animate-spin' : ''}`}>
               refresh
             </span>
-            <span>{isRefreshing ? 'Syncing...' : 'Sync Telemetry'}</span>
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
           <Link
             to="/alerts"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-label-lg text-[13px] font-bold shadow-sm hover:bg-primary-container transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">shield</span>
-            <span>Threat Console</span>
+            <span>View Alerts</span>
           </Link>
         </div>
       </div>
@@ -113,28 +104,28 @@ export const DashboardPage: React.FC = () => {
           title="Suspended / Locked"
           value={kpi.suspendedUsers}
           icon="person_off"
-          badgeText={kpi.suspendedUsers > 0 ? 'Action Req' : 'Clean'}
+          badgeText={kpi.suspendedUsers > 0 ? 'Review' : 'None'}
           badgeType={kpi.suspendedUsers > 0 ? 'error' : 'secondary'}
         />
         <StatCard
           title="Pending Role Requests"
           value={kpi.pendingRoleRequests}
           icon="assignment_ind"
-          badgeText={kpi.pendingRoleRequests > 0 ? 'Awaiting Review' : '0 Pending'}
+          badgeText={kpi.pendingRoleRequests > 0 ? 'Pending' : 'None'}
           badgeType="warning"
         />
         <StatCard
           title="Unresolved Alerts"
           value={kpi.unresolvedAlerts}
           icon="notifications_active"
-          badgeText={kpi.unresolvedAlerts > 0 ? 'High Priority' : 'All Clear'}
+          badgeText={kpi.unresolvedAlerts > 0 ? 'Needs Review' : 'All Clear'}
           badgeType={kpi.unresolvedAlerts > 0 ? 'error' : 'success'}
         />
         <StatCard
           title="System Gateways"
           value={kpi.activeGateways}
           icon="cloud_done"
-          badgeText="Zero-Trust"
+          badgeText="Active"
           badgeType="primary"
         />
       </section>
@@ -173,7 +164,7 @@ export const DashboardPage: React.FC = () => {
                 ))
               ) : (
                 <div className="py-8 text-center text-on-surface-variant text-[13px]">
-                  No active security alerts recorded.
+                  No active security alerts.
                 </div>
               )}
             </div>
@@ -184,20 +175,20 @@ export const DashboardPage: React.FC = () => {
               to="/alerts"
               className="text-[12px] font-semibold text-secondary hover:text-primary transition-colors flex items-center gap-1"
             >
-              <span>Threat console triage</span>
+              <span>View all alerts</span>
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </Link>
           </div>
         </div>
 
-        {/* Cryptographic Audit Trail */}
+        {/* Recent Audit Events */}
         <div className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 p-space-lg flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-space-md">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-[22px]">history</span>
                 <h3 className="font-title-md text-title-md text-on-surface font-bold">
-                  Tamper-Evident Audit Ticker
+                  Recent Audit Events
                 </h3>
               </div>
               <Link to="/audit-logs" className="text-secondary text-[13px] font-semibold hover:underline">
@@ -215,7 +206,7 @@ export const DashboardPage: React.FC = () => {
                         <Badge label={evt.status} variant={evt.status as any} />
                       </div>
                       <span className="text-[12px] text-on-surface-variant truncate">
-                        Actor: {evt.actorEmail || 'SYSTEM'} &bull; IP: {evt.ipAddress}
+                        {evt.actorEmail || 'SYSTEM'} &bull; {evt.ipAddress}
                       </span>
                       <div className="flex items-center gap-1 mt-0.5">
                         <span className="text-[10px] font-mono text-on-surface-variant/70">Hash:</span>
@@ -246,7 +237,7 @@ export const DashboardPage: React.FC = () => {
               to="/audit-logs"
               className="text-[12px] font-semibold text-secondary hover:text-primary transition-colors flex items-center gap-1"
             >
-              <span>Verify cryptographic chain integrity</span>
+              <span>View full audit log</span>
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </Link>
           </div>

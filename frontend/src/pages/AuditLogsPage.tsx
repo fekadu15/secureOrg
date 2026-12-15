@@ -76,10 +76,10 @@ export const AuditLogsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Cryptographic Audit Trail & Logs
+            Audit Logs
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Tamper-evident append-only ledger protected by SHA-256 cryptographic hash-chaining.
+            Tamper-evident log protected by SHA-256 hash chaining.
           </p>
         </div>
         <button
@@ -91,7 +91,7 @@ export const AuditLogsPage: React.FC = () => {
           <span className={`material-symbols-outlined text-[18px] ${isVerifying ? 'animate-spin' : ''}`}>
             {isVerifying ? 'sync' : 'verified'}
           </span>
-          <span>{isVerifying ? 'Verifying Hashes...' : 'Verify Hash-Chain Integrity'}</span>
+          <span>{isVerifying ? 'Verifying...' : 'Verify Integrity'}</span>
         </button>
       </div>
 
@@ -110,12 +110,12 @@ export const AuditLogsPage: React.FC = () => {
           <div className="flex-1 text-[13px]">
             <strong className="block font-bold text-[14px]">
               {verificationResult.isValid
-                ? 'Cryptographic Hash-Chain Integrity: VERIFIED COMPLIANT'
-                : 'Integrity Verification: TAMPERING DETECTED'}
+                ? 'Integrity Check Passed'
+                : 'Integrity Check Failed — Tampering Detected'}
             </strong>
             <p className="mt-0.5 leading-relaxed">
               {verificationResult.isValid
-                ? `All ${verificationResult.totalRecords} chronological audit records successfully verified against SHA-256 cryptographic hash chaining. No records have been modified, spliced, or deleted.`
+                ? `All ${verificationResult.totalRecords} audit records verified against SHA-256 hash chain. No records have been modified or deleted.`
                 : verificationResult.details}
             </p>
             {verificationResult.verifiedAt && (
@@ -166,13 +166,13 @@ export const AuditLogsPage: React.FC = () => {
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="bg-surface-container-low/60 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-3 px-4">Timestamp (UTC)</th>
-                <th className="py-3 px-4">Actor Email</th>
-                <th className="py-3 px-4">Event Action</th>
+                <th className="py-3 px-4">Timestamp</th>
+                <th className="py-3 px-4">Actor</th>
+                <th className="py-3 px-4">Action</th>
                 <th className="py-3 px-4">Resource</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">IP Address</th>
-                <th className="py-3 px-4">Cryptographic Hash</th>
+                <th className="py-3 px-4">Hash</th>
                 <th className="py-3 px-4 text-right">Details</th>
               </tr>
             </thead>
@@ -251,7 +251,7 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       {/* Inspect Modal */}
-      <Modal isOpen={!!selectedEvent} onClose={() => setSelectedEvent(null)} title="Audit Event Evidence Inspection">
+      <Modal isOpen={!!selectedEvent} onClose={() => setSelectedEvent(null)} title="Audit Event Details">
         {selectedEvent && (
           <div className="space-y-space-md text-[13px]">
             <div className="grid grid-cols-2 gap-space-sm p-space-sm rounded-xl bg-surface-container-low border border-outline-variant/30">
@@ -260,7 +260,7 @@ export const AuditLogsPage: React.FC = () => {
                 <span className="font-mono text-primary font-semibold">{selectedEvent.id}</span>
               </div>
               <div>
-                <strong className="text-on-surface-variant text-[11px] block uppercase">Timestamp (UTC)</strong>
+                <strong className="text-on-surface-variant text-[11px] block uppercase">Timestamp</strong>
                 <span>{new Date(selectedEvent.timestamp).toISOString()}</span>
               </div>
               <div>
@@ -268,28 +268,28 @@ export const AuditLogsPage: React.FC = () => {
                 <span>{selectedEvent.actorEmail || 'SYSTEM'}</span>
               </div>
               <div>
-                <strong className="text-on-surface-variant text-[11px] block uppercase">Outcome Status</strong>
+                <strong className="text-on-surface-variant text-[11px] block uppercase">Status</strong>
                 <Badge label={selectedEvent.status} variant={selectedEvent.status as any} />
               </div>
             </div>
 
             <div className="p-space-sm rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-1">
               <strong className="text-on-surface-variant text-[11px] block uppercase">
-                Cryptographic Linkage (Tamper-Evidence)
+                Hash Chain
               </strong>
               <div className="text-[12px]">
-                <span className="text-on-surface-variant">Previous Block Hash: </span>
+                <span className="text-on-surface-variant">Previous Hash: </span>
                 <code className="font-mono text-[11px] text-primary break-all block">{selectedEvent.previousHash}</code>
               </div>
               <div className="text-[12px] mt-1">
-                <span className="text-on-surface-variant">Current Record Hash (SHA-256): </span>
+                <span className="text-on-surface-variant">Current Hash (SHA-256): </span>
                 <code className="font-mono text-[11px] text-secondary font-bold break-all block">{selectedEvent.eventHash}</code>
               </div>
             </div>
 
             <div>
               <strong className="text-on-surface-variant text-[11px] block uppercase mb-1">
-                Metadata Payload
+                Metadata
               </strong>
               <pre className="p-3 rounded-xl bg-surface-container font-mono text-[12px] text-primary overflow-x-auto max-h-48 border border-outline-variant/30">
                 {JSON.stringify(selectedEvent.metadata || {}, null, 2)}

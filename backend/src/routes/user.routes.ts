@@ -9,7 +9,7 @@ router.use(authenticateJwt);
 
 router.get('/', requirePermission('user.read'), UserController.listUsers);
 router.post('/', requirePermission('user.create'), UserController.createUser);
-router.get('/profile', UserController.getUserById); // can fetch self
+router.get('/profile', UserController.getOwnProfile); // fetch own profile
 router.put('/profile', UserController.updateProfile);
 router.get('/:id', requirePermission('user.read'), UserController.getUserById);
 router.put('/:id/status', requirePermission('user.status'), UserController.updateStatus);

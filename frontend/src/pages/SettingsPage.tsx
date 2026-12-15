@@ -44,10 +44,10 @@ export const SettingsPage: React.FC = () => {
     <div className="space-y-space-lg max-w-4xl">
       <div>
         <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-          System Security Policies & Global Settings
+          System Settings
         </h1>
         <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-          Global enforcement thresholds for password authentication, brute-force lockouts, session lifetimes, and backup retention.
+          Configure security thresholds for account lockouts, session lifetimes, and backup retention.
         </p>
       </div>
 

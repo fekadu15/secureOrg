@@ -34,10 +34,10 @@ export const RolesPermissionsPage: React.FC = () => {
     <div className="space-y-space-lg">
       <div>
         <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-          Role-Based Access Control (RBAC) Matrix
+          Roles & Permissions
         </h1>
         <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-          Explicit least-privilege permission matrix, separation of duties, and role entitlement boundaries.
+          View role definitions and their assigned permissions.
         </p>
       </div>
 
@@ -97,7 +97,7 @@ export const RolesPermissionsPage: React.FC = () => {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[12px] text-on-surface-variant font-medium">
-                Granted Capabilities: <strong className="text-primary">{selectedRole.permissions?.length || 0}</strong> of {permissions.length}
+                Permissions: <strong className="text-primary">{selectedRole.permissions?.length || 0}</strong> of {permissions.length}
               </span>
             </div>
           </div>

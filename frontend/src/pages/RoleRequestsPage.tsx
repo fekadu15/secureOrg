@@ -69,7 +69,7 @@ export const RoleRequestsPage: React.FC = () => {
       });
 
       setNotification({
-        message: 'Role change request submitted for independent approver review.',
+        message: 'Role change request submitted for Review Request.',
         type: 'success'
       });
       setSubmitModalOpen(false);
@@ -115,10 +115,10 @@ export const RoleRequestsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
         <div>
           <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
-            Role Change Requests & Approvals
+            Role Change Requests
           </h1>
           <p className="font-body-sm text-[13px] text-on-surface-variant mt-0.5">
-            Strict separation of duties workflow: dynamic role elevation requires independent security officer review.
+            Request and approve role changes with separation of duties enforced.
           </p>
         </div>
         <button
@@ -146,16 +146,16 @@ export const RoleRequestsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Separation of Duties Policy Banner */}
+      {/* Separation of Duties Notice */}
       <div className="p-space-md rounded-xl bg-surface-container-low border border-secondary-container flex items-start gap-space-sm">
         <span className="material-symbols-outlined text-secondary text-[22px] flex-shrink-0 mt-0.5">
           policy
         </span>
         <div className="text-[12px] text-on-surface-variant leading-relaxed">
           <strong className="text-on-surface block font-bold text-[13px]">
-            Security Control 1.1 / Separation of Duties Enforced:
+            Separation of Duties
           </strong>
-          No user can approve their own role change request, nor can any user approve an elevation request for which they are the target. All self-approval attempts are intercepted, blocked, and recorded as critical security events.
+          Users cannot approve their own role change requests. Self-approval attempts are blocked and recorded.
         </div>
       </div>
 
@@ -291,17 +291,17 @@ export const RoleRequestsPage: React.FC = () => {
               placeholder="Leave empty for permanent assignment"
               className="h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none"
             />
-            <span className="text-[11px] text-on-surface-variant">Recommended: 30 days for temporary elevation</span>
+            <span className="text-[11px] text-on-surface-variant">Leave blank for a permanent assignment</span>
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label className="text-[12px] font-semibold text-on-surface">Business Justification (Audited)</label>
+            <label className="text-[12px] font-semibold text-on-surface">Justification</label>
             <textarea
               required
               rows={3}
               value={justification}
               onChange={(e) => setJustification(e.target.value)}
-              placeholder="State the formal organizational necessity for this privilege grant..."
+              placeholder="Explain why this role change is needed..."
               className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
             />
           </div>
@@ -326,7 +326,7 @@ export const RoleRequestsPage: React.FC = () => {
       </Modal>
 
       {/* Review Modal */}
-      <Modal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} title="Independent Approver Review">
+      <Modal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} title="Review Request">
         {selectedRequest && (
           <form onSubmit={handleReviewRequest} className="space-y-space-md">
             {/* Warning if self-approval */}
@@ -334,8 +334,8 @@ export const RoleRequestsPage: React.FC = () => {
               <div className="p-space-sm rounded-lg bg-error-container text-on-error-container border border-error/30 text-[12px] flex items-start gap-2">
                 <span className="material-symbols-outlined text-[18px] flex-shrink-0">warning</span>
                 <div>
-                  <strong className="block font-bold">Separation of Duties Alert:</strong>
-                  You are the requester or target user for this request. Server security policy strictly prohibits approving your own role change.
+                  <strong className="block font-bold">Note:</strong>
+                  You are involved in this request and cannot approve it.
                 </div>
               </div>
             )}
@@ -384,13 +384,13 @@ export const RoleRequestsPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col space-y-1">
-              <label className="text-[12px] font-semibold text-on-surface">Decision Comment (Audited)</label>
+              <label className="text-[12px] font-semibold text-on-surface">Decision Comment</label>
               <textarea
                 required
                 rows={3}
                 value={decisionReason}
                 onChange={(e) => setDecisionReason(e.target.value)}
-                placeholder="Document your decision justification..."
+                placeholder="Explain your decision..."
                 className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/30 text-[13px] text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
               />
             </div>
@@ -408,7 +408,7 @@ export const RoleRequestsPage: React.FC = () => {
                 disabled={isReviewing}
                 className="px-4 py-2 rounded-lg bg-primary text-on-primary font-bold text-[13px] hover:bg-primary-container disabled:opacity-50"
               >
-                {isReviewing ? 'Processing Decision...' : 'Record Decision'}
+                {isReviewing ? 'Saving...' : 'Submit Decision'}
               </button>
             </div>
           </form>
@@ -417,3 +417,4 @@ export const RoleRequestsPage: React.FC = () => {
     </div>
   );
 };
+

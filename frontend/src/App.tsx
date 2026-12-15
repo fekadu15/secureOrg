@@ -24,7 +24,7 @@ import { BackupRecoveryPage } from './pages/BackupRecoveryPage.js';
 import { SecurityPoliciesPage } from './pages/SecurityPoliciesPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 import { MyProfilePage } from './pages/MyProfilePage.js';
-
+import { EmailVerificationPage } from './pages/EmailVerificationPage.js';
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -120,7 +120,7 @@ export const App: React.FC = () => {
             <Route path="/mfa-enrollment" element={<MfaEnrollmentPage />} />
           </Route>
 
-         
+         <Route path="/verify-email" element={<EmailVerificationPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>

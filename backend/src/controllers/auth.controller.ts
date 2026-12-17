@@ -29,7 +29,7 @@ const registerSchema = z.object({
     .regex(/[a-z]/)
     .regex(/[0-9]/)
     .regex(/[^A-Za-z0-9]/),
-  captchaSolution: z.string().optional()
+  turnstileToken: z.string().min(1).max(2048)
 });
 
 const loginSchema = z.object({
@@ -96,6 +96,84 @@ const webAuthnAuthenticationVerifySchema = z.object({
 
 const now = () => new Date();
 
+// --------------------------------------------------
+// Cloudflare Turnstile CAPTCHA verification
+// --------------------------------------------------
+
+type TurnstileVerificationResult =
+  | 'valid'
+  | 'invalid'
+  | 'unavailable';
+
+async function verifyTurnstileToken(
+  token: string,
+  remoteIp?: string
+): Promise<TurnstileVerificationResult> {
+  const secretKey = process.env.TURNSTILE_SECRET_KEY;
+
+  // Fail closed if the secret key is missing.
+  if (!secretKey) {
+    console.error(
+      '[Turnstile] TURNSTILE_SECRET_KEY is not configured.'
+    );
+    return 'unavailable';
+  }
+
+  const formData = new URLSearchParams();
+
+  formData.set('secret', secretKey);
+  formData.set('response', token);
+
+  if (remoteIp) {
+    formData.set('remoteip', remoteIp);
+  }
+
+  try {
+    const response = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: formData,
+        signal: AbortSignal.timeout(10000)
+      }
+    );
+
+    if (!response.ok) {
+      console.error(
+        `[Turnstile] Cloudflare returned HTTP ${response.status}.`
+      );
+      return 'unavailable';
+    }
+
+    const result = await response.json() as {
+      success?: boolean;
+      hostname?: string;
+      'error-codes'?: string[];
+    };
+
+    if (result.success === true) {
+      return 'valid';
+    }
+
+    console.warn(
+      '[Turnstile] CAPTCHA verification rejected.',
+      result['error-codes'] ?? []
+    );
+
+    return 'invalid';
+  } catch (error) {
+    console.error(
+      '[Turnstile] Verification service is unavailable.',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
+
+    return 'unavailable';
+  }
+}
+
 const clearAuthCookies = (res: Response) => {
   const options = {
     httpOnly: true,
@@ -111,6 +189,35 @@ const clearAuthCookies = (res: Response) => {
 export class AuthController {
   static async register(req: Request, res: Response): Promise<void> {
     const data = registerSchema.parse(req.body);
+
+    // Verify the Turnstile token before checking or creating an account.
+    const captchaResult = await verifyTurnstileToken(
+      data.turnstileToken,
+      req.ip
+    );
+
+    if (captchaResult === 'invalid') {
+      res.status(400).json({
+        success: false,
+        error: {
+          message: 'CAPTCHA verification failed. Please complete the challenge again.',
+          code: 'INVALID_CAPTCHA'
+        }
+      });
+      return;
+    }
+
+    if (captchaResult === 'unavailable') {
+      res.status(503).json({
+        success: false,
+        error: {
+          message: 'CAPTCHA verification is temporarily unavailable. Please try again later.',
+          code: 'CAPTCHA_VERIFICATION_UNAVAILABLE'
+        }
+      });
+      return;
+    }
+
     const email = data.email.toLowerCase();
 
     const existingUser = await prisma.user.findUnique({

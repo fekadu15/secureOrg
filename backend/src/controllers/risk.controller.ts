@@ -30,9 +30,7 @@ const updateRiskSchema = z.object({
 });
 
 export class RiskController {
-  /**
-   * List Organizational Risks
-   */
+ 
   static async listRisks(req: AuthenticatedRequest, res: Response): Promise<void> {
     const risks = await prisma.risk.findMany({
       orderBy: { riskScore: 'desc' }
@@ -41,9 +39,7 @@ export class RiskController {
     res.status(200).json({ success: true, data: { risks } });
   }
 
-  /**
-   * Create Risk Entry
-   */
+  
   static async createRisk(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = createRiskSchema.parse(req.body);
     const riskScore = data.likelihood * data.impact;
@@ -70,9 +66,7 @@ export class RiskController {
     res.status(201).json({ success: true, data: { risk } });
   }
 
-  /**
-   * Update Risk Treatment and Status
-   */
+  
   static async updateRisk(req: AuthenticatedRequest, res: Response): Promise<void> {
     const { id } = req.params;
     const data = updateRiskSchema.parse(req.body);

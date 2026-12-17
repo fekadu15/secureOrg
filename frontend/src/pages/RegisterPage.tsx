@@ -1,7 +1,10 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { authApi, systemApi } from '../services/api.js';
+import { Turnstile } from '@marsidev/react-turnstile';
+import { authApi } from '../services/api.js';
+
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -9,12 +12,12 @@ export const RegisterPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [unitId, setUnitId] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [captchaVerified, setCaptchaVerified] = useState(false);
-  const [units, setUnits] = useState<any[]>([]);
+
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
 
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -25,14 +28,6 @@ export const RegisterPage: React.FC = () => {
   const [passwordError, setPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [captchaError, setCaptchaError] = useState('');
-
-  useEffect(() => {
-    systemApi.listUnits()
-      .then((res) => {
-        if (res?.units) setUnits(res.units);
-      })
-      .catch(() => {});
-  }, []);
 
   const hasMinLength = password.length >= 12;
   const hasUpper = /[A-Z]/.test(password);
@@ -65,10 +60,19 @@ export const RegisterPage: React.FC = () => {
         ? 'bg-amber-500'
         : 'bg-emerald-500';
 
-  const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setErrorMsg('');
+  const resetTurnstile = (): void => {
+    setTurnstileToken('');
+    setTurnstileKey((previous) => previous + 1);
+  };
 
+  const handleRegister = async (
+    event: React.FormEvent<HTMLFormElement>
+  ): Promise<void> => {
+    event.preventDefault();
+
+    if (isSubmitting) return;
+
+    setErrorMsg('');
     setFullNameError('');
     setEmailError('');
     setPhoneError('');
@@ -81,6 +85,7 @@ export const RegisterPage: React.FC = () => {
     const trimmedFullName = fullName.trim();
     const normalizedEmail = email.trim().toLowerCase();
     const trimmedPhone = phone.trim();
+    const normalizedPhone = trimmedPhone.replace(/[\s()-]/g, '');
 
     if (!trimmedFullName) {
       setFullNameError('Full name is required.');
@@ -88,30 +93,41 @@ export const RegisterPage: React.FC = () => {
     } else if (trimmedFullName.length < 2) {
       setFullNameError('Full name must contain at least 2 characters.');
       isValid = false;
+    } else if (trimmedFullName.length > 100) {
+      setFullNameError('Full name cannot exceed 100 characters.');
+      isValid = false;
     }
 
     if (!normalizedEmail) {
       setEmailError('Email address is required.');
       isValid = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    } else if (
+      normalizedEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
       setEmailError('Enter a valid email address.');
       isValid = false;
     }
 
-    if (trimmedPhone) {
-      const normalizedPhone = trimmedPhone.replace(/[\s()-]/g, '');
-
-      if (!/^\+?[1-9]\d{6,14}$/.test(normalizedPhone)) {
-        setPhoneError(
-          'Enter a valid phone number, including the country code.'
-        );
-        isValid = false;
-      }
+    if (
+      normalizedPhone &&
+      !/^\+?[1-9]\d{6,14}$/.test(normalizedPhone)
+    ) {
+      setPhoneError(
+        'Enter a valid phone number, including the country code.'
+      );
+      isValid = false;
     }
 
-    if (!hasMinLength || !hasUpper || !hasLower || !hasNumber || !hasSymbol) {
+    if (
+      !hasMinLength ||
+      !hasUpper ||
+      !hasLower ||
+      !hasNumber ||
+      !hasSymbol
+    ) {
       setPasswordError(
-        'Password must fulfill all 5 security policy requirements (12+ characters, upper, lower, digit, symbol).'
+        'Password must contain at least 12 characters, uppercase and lowercase letters, a number, and a special symbol.'
       );
       isValid = false;
     }
@@ -124,10 +140,8 @@ export const RegisterPage: React.FC = () => {
       isValid = false;
     }
 
-    if (!captchaVerified) {
-      setCaptchaError(
-        'Please complete the anti-automation security verification checkbox.'
-      );
+    if (!turnstileToken) {
+      setCaptchaError('Please complete the security verification.');
       isValid = false;
     }
 
@@ -139,39 +153,42 @@ export const RegisterPage: React.FC = () => {
       await authApi.register({
         fullName: trimmedFullName,
         email: normalizedEmail,
-        phone: trimmedPhone || undefined,
-        unitId: unitId || undefined,
-        password
+        phone: normalizedPhone || undefined,
+        password,
+        turnstileToken
       });
 
       navigate('/verify-email', {
         replace: true,
-        state: {
-          email: normalizedEmail
-        }
+        state: { email: normalizedEmail }
       });
-    } catch (err: unknown) {
+    } catch (error: unknown) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Registration failed. Please check your data.'
+        error instanceof Error
+          ? error.message
+          : 'Registration failed. Please check your information.'
       );
+
+      // Turnstile tokens are single-use. Require a fresh verification.
+      resetTurnstile();
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const inputClass = (hasError: boolean): string =>
+    `w-full h-11 px-3 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${
+      hasError ? 'border-error' : 'border-outline-variant/30'
+    }`;
+
   return (
     <div className="bg-surface font-sans text-on-surface min-h-screen relative flex flex-col justify-between selection:bg-secondary-container selection:text-on-secondary-container">
-      <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(#dfe8ff_1px,transparent_1px)] [background-size:24px_24px] opacity-60"></div>
+      <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(#dfe8ff_1px,transparent_1px)] [background-size:24px_24px] opacity-60" />
 
       <main className="relative z-10 w-full flex-1 flex flex-col items-center justify-center px-margin py-space-md">
         <div className="flex flex-col w-full items-center justify-center max-w-xl mx-auto">
-          <div className="w-full mb-space-md flex items-center justify-between px-space-md py-space-xs rounded-lg bg-surface-container-low text-on-surface-variant shadow-sm border border-outline-variant/30">
-          </div>
-
           <div className="w-full bg-surface-container-lowest rounded-xl shadow-md border border-outline-variant/30 p-space-lg relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-secondary to-primary-container"></div>
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-secondary to-primary-container" />
 
             <div className="flex flex-col items-center text-center mb-space-md">
               <div className="w-14 h-14 rounded-xl bg-primary flex items-center justify-center shadow-md mb-space-sm text-on-primary">
@@ -186,6 +203,10 @@ export const RegisterPage: React.FC = () => {
               <h1 className="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">
                 Create an Account
               </h1>
+
+              <p className="text-[12px] text-on-surface-variant mt-1">
+                Register your organizational account securely.
+              </p>
             </div>
 
             {errorMsg && (
@@ -200,38 +221,36 @@ export const RegisterPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleRegister} noValidate className="space-y-space-md">
+            <form
+              onSubmit={handleRegister}
+              noValidate
+              className="space-y-space-md"
+            >
               <div className="flex flex-col space-y-1">
                 <label
-                  className="font-label-lg text-[13px] font-semibold text-on-surface"
+                  className="font-label-lg text-[13px] font-semibold"
                   htmlFor="fullName"
                 >
                   Full Name
                 </label>
 
-                <div className="relative flex items-center">
-                  <span className="material-symbols-outlined absolute left-3 text-outline text-[20px] pointer-events-none">
-                    badge
-                  </span>
-
-                  <input
-                    id="fullName"
-                    type="text"
-                    required
-                    value={fullName}
-                    aria-invalid={Boolean(fullNameError)}
-                    aria-describedby={fullNameError ? 'fullName-error' : undefined}
-                    onChange={(e) => {
-                      setFullName(e.target.value);
-                      if (fullNameError) setFullNameError('');
-                    }}
-                    placeholder="Your full name"
-                    className={`w-full h-11 pl-10 pr-4 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${fullNameError ? 'border-error' : 'border-outline-variant/30'}`}
-                  />
-                </div>
+                <input
+                  id="fullName"
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={fullName}
+                  aria-invalid={Boolean(fullNameError)}
+                  onChange={(event) => {
+                    setFullName(event.target.value);
+                    setFullNameError('');
+                  }}
+                  placeholder="Your full name"
+                  className={inputClass(Boolean(fullNameError))}
+                />
 
                 {fullNameError && (
-                  <span id="fullName-error" className="text-error text-[12px]">
+                  <span className="text-error text-[12px]" role="alert">
                     {fullNameError}
                   </span>
                 )}
@@ -239,105 +258,76 @@ export const RegisterPage: React.FC = () => {
 
               <div className="flex flex-col space-y-1">
                 <label
-                  className="font-label-lg text-[13px] font-semibold text-on-surface"
+                  className="font-label-lg text-[13px] font-semibold"
                   htmlFor="reg-email"
                 >
                   Organizational Email Address
                 </label>
 
-                <div className="relative flex items-center">
-                  <span className="material-symbols-outlined absolute left-3 text-outline text-[20px] pointer-events-none">
-                    alternate_email
-                  </span>
-
-                  <input
-                    id="reg-email"
-                    type="email"
-                    required
-                    value={email}
-                    aria-invalid={Boolean(emailError)}
-                    aria-describedby={emailError ? 'reg-email-error' : undefined}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (emailError) setEmailError('');
-                    }}
-                    placeholder="example@secureorg.test"
-                    className={`w-full h-11 pl-10 pr-4 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${emailError ? 'border-error' : 'border-outline-variant/30'}`}
-                  />
-                </div>
+                <input
+                  id="reg-email"
+                  type="email"
+                  required
+                  maxLength={254}
+                  value={email}
+                  aria-invalid={Boolean(emailError)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setEmailError('');
+                  }}
+                  placeholder="example@secureorg.test"
+                  className={inputClass(Boolean(emailError))}
+                />
 
                 {emailError && (
-                  <span id="reg-email-error" className="text-error text-[12px]">
+                  <span className="text-error text-[12px]" role="alert">
                     {emailError}
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
-                <div className="flex flex-col space-y-1">
-                  <label
-                    className="font-label-lg text-[13px] font-semibold text-on-surface"
-                    htmlFor="unit"
-                  >
-                    Department / Unit
-                  </label>
+              <div className="flex flex-col space-y-1">
+                <label
+                  className="font-label-lg text-[13px] font-semibold"
+                  htmlFor="phone"
+                >
+                  Mobile Number (Optional)
+                </label>
 
-                  <select
-                    id="unit"
-                    value={unitId}
-                    onChange={(e) => setUnitId(e.target.value)}
-                    className="w-full h-11 px-3 bg-surface-container-low border border-outline-variant/30 rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all"
-                  >
-                    <option value="">Select Unit (Optional)</option>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <input
+                  id="phone"
+                  type="tel"
+                  value={phone}
+                  aria-invalid={Boolean(phoneError)}
+                  onChange={(event) => {
+                    setPhone(event.target.value);
+                    setPhoneError('');
+                  }}
+                  placeholder="+251 9********"
+                  className={inputClass(Boolean(phoneError))}
+                />
 
-                <div className="flex flex-col space-y-1">
-                  <label
-                    className="font-label-lg text-[13px] font-semibold text-on-surface"
-                    htmlFor="phone"
-                  >
-                    Mobile Number
-                  </label>
-
-                  <input
-                    id="phone"
-                    type="tel"
-                    value={phone}
-                    aria-invalid={Boolean(phoneError)}
-                    aria-describedby={phoneError ? 'phone-error' : undefined}
-                    onChange={(e) => {
-                      setPhone(e.target.value);
-                      if (phoneError) setPhoneError('');
-                    }}
-                    placeholder="+251 9********"
-                    className={`w-full h-11 px-3 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${phoneError ? 'border-error' : 'border-outline-variant/30'}`}
-                  />
-
-                  {phoneError && (
-                    <span id="phone-error" className="text-error text-[12px]">
-                      {phoneError}
-                    </span>
-                  )}
-                </div>
+                {phoneError && (
+                  <span className="text-error text-[12px]" role="alert">
+                    {phoneError}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-col space-y-1">
                 <div className="flex justify-between items-center">
                   <label
-                    className="font-label-lg text-[13px] font-semibold text-on-surface"
+                    className="font-label-lg text-[13px] font-semibold"
                     htmlFor="reg-password"
                   >
                     Password
                   </label>
 
                   <span className="text-[11px] font-bold text-on-surface-variant">
-                    Strength: <span className="text-secondary">{passwordStrengthLabel}</span>
+                    Strength:{' '}
+                    <span className="text-secondary">
+                      {passwordStrengthLabel}
+                    </span>
                   </span>
                 </div>
 
@@ -352,19 +342,23 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={password}
                     aria-invalid={Boolean(passwordError)}
-                    aria-describedby={passwordError ? 'reg-password-error' : undefined}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (passwordError) setPasswordError('');
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setPasswordError('');
                     }}
-                    placeholder="Min 12 characters"
-                    className={`w-full h-11 pl-10 pr-11 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${passwordError ? 'border-error' : 'border-outline-variant/30'}`}
+                    placeholder="Minimum 12 characters"
+                    className={`w-full h-11 pl-10 pr-11 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${
+                      passwordError
+                        ? 'border-error'
+                        : 'border-outline-variant/30'
+                    }`}
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => setShowPassword((previous) => !previous)}
                     className="absolute right-3 text-outline hover:text-on-surface p-1"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     <span className="material-symbols-outlined text-[20px]">
                       {showPassword ? 'visibility_off' : 'visibility'}
@@ -373,7 +367,7 @@ export const RegisterPage: React.FC = () => {
                 </div>
 
                 {passwordError && (
-                  <span id="reg-password-error" className="text-error text-[12px]">
+                  <span className="text-error text-[12px]" role="alert">
                     {passwordError}
                   </span>
                 )}
@@ -382,50 +376,37 @@ export const RegisterPage: React.FC = () => {
                   <div
                     className={`h-full ${strengthColor} transition-all duration-300`}
                     style={{ width: `${(passedRuleCount / 5) * 100}%` }}
-                  ></div>
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-1 pt-1 text-[11px]">
-                  <div className={`flex items-center gap-1 ${hasMinLength ? 'text-emerald-700 font-semibold' : 'text-on-surface-variant'}`}>
-                    <span className="material-symbols-outlined text-[13px]">
-                      {hasMinLength ? 'check_circle' : 'cancel'}
-                    </span>
-                    <span>12+ Characters</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1 ${hasUpper ? 'text-emerald-700 font-semibold' : 'text-on-surface-variant'}`}>
-                    <span className="material-symbols-outlined text-[13px]">
-                      {hasUpper ? 'check_circle' : 'cancel'}
-                    </span>
-                    <span>Uppercase (A-Z)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1 ${hasLower ? 'text-emerald-700 font-semibold' : 'text-on-surface-variant'}`}>
-                    <span className="material-symbols-outlined text-[13px]">
-                      {hasLower ? 'check_circle' : 'cancel'}
-                    </span>
-                    <span>Lowercase (a-z)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1 ${hasNumber ? 'text-emerald-700 font-semibold' : 'text-on-surface-variant'}`}>
-                    <span className="material-symbols-outlined text-[13px]">
-                      {hasNumber ? 'check_circle' : 'cancel'}
-                    </span>
-                    <span>Numeric Digit (0-9)</span>
-                  </div>
-
-                  <div className={`flex items-center gap-1 ${hasSymbol ? 'text-emerald-700 font-semibold' : 'text-on-surface-variant'}`}>
-                    <span className="material-symbols-outlined text-[13px]">
-                      {hasSymbol ? 'check_circle' : 'cancel'}
-                    </span>
-                    <span>Special Symbol (!@#$)</span>
-                  </div>
+                  {[
+                    [hasMinLength, '12+ Characters'],
+                    [hasUpper, 'Uppercase (A-Z)'],
+                    [hasLower, 'Lowercase (a-z)'],
+                    [hasNumber, 'Numeric Digit (0-9)'],
+                    [hasSymbol, 'Special Symbol (!@#$)']
+                  ].map(([passed, label]) => (
+                    <div
+                      key={String(label)}
+                      className={`flex items-center gap-1 ${
+                        passed
+                          ? 'text-emerald-700 font-semibold'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[13px]">
+                        {passed ? 'check_circle' : 'cancel'}
+                      </span>
+                      <span>{label}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
               <div className="flex flex-col space-y-1">
                 <label
-                  className="font-label-lg text-[13px] font-semibold text-on-surface"
+                  className="font-label-lg text-[13px] font-semibold"
                   htmlFor="confirm-pass"
                 >
                   Confirm Password
@@ -442,70 +423,91 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={confirmPassword}
                     aria-invalid={Boolean(confirmPasswordError)}
-                    aria-describedby={confirmPasswordError ? 'confirm-pass-error' : undefined}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      if (confirmPasswordError) setConfirmPasswordError('');
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      setConfirmPasswordError('');
                     }}
                     placeholder="Re-enter your password"
-                    className={`w-full h-11 pl-10 pr-4 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all ${confirmPasswordError ? 'border-error' : 'border-outline-variant/30'}`}
+                    className={`w-full h-11 pl-10 pr-11 bg-surface-container-low border rounded-lg text-[14px] text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary ${
+                      confirmPasswordError
+                        ? 'border-error'
+                        : 'border-outline-variant/30'
+                    }`}
                   />
 
                   {confirmPassword.length > 0 && (
-                    <span className={`material-symbols-outlined text-[18px] absolute right-3 ${passwordsMatch ? 'text-emerald-600' : 'text-error'}`}>
+                    <span
+                      className={`material-symbols-outlined text-[18px] absolute right-3 ${
+                        passwordsMatch ? 'text-emerald-600' : 'text-error'
+                      }`}
+                    >
                       {passwordsMatch ? 'check_circle' : 'error'}
                     </span>
                   )}
                 </div>
 
                 {confirmPasswordError && (
-                  <span id="confirm-pass-error" className="text-error text-[12px]">
+                  <span className="text-error text-[12px]" role="alert">
                     {confirmPasswordError}
                   </span>
                 )}
               </div>
 
-              <div className="p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/30 flex items-center justify-between">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={captchaVerified}
-                    onChange={(e) => {
-                      setCaptchaVerified(e.target.checked);
-                      if (e.target.checked) setCaptchaError('');
+              <div className="p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/30">
+                <p className="text-[13px] font-semibold text-on-surface mb-2">
+                  Security Verification
+                </p>
+
+                {TURNSTILE_SITE_KEY ? (
+                  <Turnstile
+                    key={turnstileKey}
+                    siteKey={TURNSTILE_SITE_KEY}
+                    onSuccess={(token) => {
+                      setTurnstileToken(token);
+                      setCaptchaError('');
                     }}
-                    className="w-5 h-5 rounded text-primary-container focus:ring-0 cursor-pointer accent-primary-container"
+                    onExpire={() => {
+                      setTurnstileToken('');
+                      setCaptchaError(
+                        'Verification expired. Please verify again.'
+                      );
+                    }}
+                    onError={() => {
+                      setTurnstileToken('');
+                      setCaptchaError(
+                        'Security verification failed. Please try again.'
+                      );
+                    }}
                   />
-
-                  <span className="text-[13px] font-medium text-on-surface">
-                    I am not a robot
-                  </span>
-                </label>
-
-                <span className="material-symbols-outlined text-[20px] text-secondary">
-                  smart_toy
-                </span>
+                ) : (
+                  <p className="text-error text-[12px]" role="alert">
+                    CAPTCHA configuration is missing. Please configure the
+                    frontend Site Key.
+                  </p>
+                )}
               </div>
 
               {captchaError && (
-                <span className="block text-error text-[12px]">
+                <span className="block text-error text-[12px]" role="alert">
                   {captchaError}
                 </span>
               )}
 
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="w-full h-12 bg-primary-container hover:bg-primary text-on-primary rounded-lg font-label-lg text-[14px] font-bold flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-[0.99] mt-space-md disabled:opacity-50"
+                disabled={
+                  isSubmitting ||
+                  !turnstileToken ||
+                  !TURNSTILE_SITE_KEY
+                }
+                className="w-full h-12 bg-primary-container hover:bg-primary text-on-primary rounded-lg font-label-lg text-[14px] font-bold flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-[0.99] mt-space-md disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span className="material-symbols-outlined text-[18px]">
                   how_to_reg
                 </span>
 
                 <span>
-                  {isSubmitting
-                    ? 'Creating account...'
-                    : 'Create Account'}
+                  {isSubmitting ? 'Creating account...' : 'Create Account'}
                 </span>
 
                 <span className="material-symbols-outlined text-[18px] ml-0.5">
@@ -531,7 +533,8 @@ export const RegisterPage: React.FC = () => {
       </main>
 
       <footer className="relative z-10 w-full py-4 text-center text-on-surface-variant text-[12px]">
-        SecureOrg &copy; 2026 Addis Ababa Science and Technology University. Computer System Security Project.
+        SecureOrg &copy; 2026 Addis Ababa Science and Technology University.
+        Computer System Security Project.
       </footer>
     </div>
   );

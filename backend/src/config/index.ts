@@ -41,6 +41,9 @@ const sessionSecret =
   process.env.SESSION_SECRET ||
   'default_session_secret_1234567890';
 
+const turnstileSecretKey =
+  process.env.TURNSTILE_SECRET_KEY?.trim() || '';
+
 const smtpHost = process.env.SMTP_HOST?.trim() || '';
 const smtpPort = parseInteger('SMTP_PORT', 587, 1, 65535);
 const smtpSecure = process.env.SMTP_SECURE === 'true';
@@ -87,6 +90,12 @@ if (isProduction) {
   ) {
     throw new Error('Production requires a separately configured ENCRYPTION_KEY.');
   }
+
+  if (!turnstileSecretKey) {
+    throw new Error(
+      'Production requires TURNSTILE_SECRET_KEY for CAPTCHA verification.'
+    );
+  }
 }
 
 if (!/^[0-9a-fA-F]{64}$/.test(encryptionKey)) {
@@ -115,6 +124,10 @@ export const config = {
   crypto: {
     encryptionKey,
     sessionSecret
+  },
+
+  captcha: {
+    turnstileSecretKey
   },
 
   email: {

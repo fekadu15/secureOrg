@@ -7,7 +7,7 @@ export const SecurityPoliciesPage: React.FC = () => {
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Policy Reader / Acknowledge Modal
+
   const [selectedPolicy, setSelectedPolicy] = useState<Policy | null>(null);
   const [hasAgreed, setHasAgreed] = useState(false);
   const [isAcknowledging, setIsAcknowledging] = useState(false);
@@ -138,7 +138,7 @@ export const SecurityPoliciesPage: React.FC = () => {
         )}
       </div>
 
-      {/* Policy Reader Modal */}
+     
       <Modal
         isOpen={!!selectedPolicy}
         onClose={() => setSelectedPolicy(null)}

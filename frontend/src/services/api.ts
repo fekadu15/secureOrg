@@ -45,8 +45,8 @@ interface RegisterPayload {
   fullName: string;
   email: string;
   phone?: string;
-  unitId?: string;
   password: string;
+   turnstileToken: string;
 }
 
 interface RegisterResponse {

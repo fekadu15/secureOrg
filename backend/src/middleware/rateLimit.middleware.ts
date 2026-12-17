@@ -1,6 +1,6 @@
 
 import rateLimit from 'express-rate-limit';
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuditService } from '../services/audit.service.js';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -53,6 +53,25 @@ export const mfaRateLimiter = rateLimit({
       error: {
         message: 'Too many MFA verification attempts. Please try again after 15 minutes.',
         code: 'MFA_RATE_LIMIT_EXCEEDED'
+      }
+    });
+  }
+});
+
+// Dedicated limiter for WebAuthn credential registration.
+export const webAuthnRateLimiter = rateLimit({
+  windowMs: FIFTEEN_MINUTES,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: async (req: Request, res: Response) => {
+    await logRateLimitEvent(req, 'WEBAUTHN_RATE_LIMIT_EXCEEDED');
+
+    res.status(429).json({
+      success: false,
+      error: {
+        message: 'Too many passkey registration requests. Please try again after 15 minutes.',
+        code: 'WEBAUTHN_RATE_LIMIT_EXCEEDED'
       }
     });
   }

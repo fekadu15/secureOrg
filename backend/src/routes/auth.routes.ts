@@ -4,7 +4,8 @@ import { AuthController } from '../controllers/auth.controller.js';
 import { authenticateJwt } from '../middleware/auth.middleware.js';
 import {
   authRateLimiter,
-  mfaRateLimiter
+  mfaRateLimiter,
+  webAuthnRateLimiter
 } from '../middleware/rateLimit.middleware.js';
 
 const router = Router();
@@ -42,38 +43,48 @@ router.post(
   AuthController.finalizeMfaEnrollment
 );
 
-router.delete(
-  '/mfa',
-  authenticateJwt,
-  AuthController.disableMfa
-);
+router.delete('/mfa', authenticateJwt, AuthController.disableMfa);
 
-// FIDO2 / WebAuthn security key management
+// WebAuthn passkey registration
 router.post(
   '/webauthn/register/options',
   authenticateJwt,
-  mfaRateLimiter,
+  webAuthnRateLimiter,
   AuthController.generateWebAuthnRegistrationOptions
 );
 
 router.post(
   '/webauthn/register/verify',
   authenticateJwt,
-  mfaRateLimiter,
+  webAuthnRateLimiter,
   AuthController.verifyWebAuthnRegistration
 );
 
-// FIDO2 / WebAuthn login
+// WebAuthn passkey authentication
 router.post(
   '/webauthn/authenticate/options',
-  authRateLimiter,
+  webAuthnRateLimiter,
   AuthController.generateWebAuthnAuthenticationOptions
 );
 
 router.post(
   '/webauthn/authenticate/verify',
-  authRateLimiter,
+  webAuthnRateLimiter,
   AuthController.verifyWebAuthnAuthentication
+);
+
+// WebAuthn credential management
+router.get(
+  '/webauthn/credentials',
+  authenticateJwt,
+  AuthController.listWebAuthnCredentials
+);
+
+router.delete(
+  '/webauthn/credentials/:id',
+  authenticateJwt,
+  mfaRateLimiter,
+  AuthController.deleteWebAuthnCredential
 );
 
 export default router;

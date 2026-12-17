@@ -107,7 +107,14 @@ export interface BackupRecord {
   createdAt: string;
   completedAt?: string | null;
 }
-
+export interface WebAuthnCredential {
+  id: string;
+  name: string;
+  deviceType: string | null;
+  backedUp: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
 export interface Incident {
   id: string;
   trackingNumber: string;

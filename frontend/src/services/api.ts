@@ -1,7 +1,13 @@
 
-import type { User } from '../types/index.js';
-import type { startAuthentication } from '@simplewebauthn/browser';
-import type { AuthenticationResponseJSON } from '@simplewebauthn/browser';
+import type { User, WebAuthnCredential } from '../types/index.js';
+
+import type {
+  startAuthentication,
+  startRegistration,
+  AuthenticationResponseJSON,
+  RegistrationResponseJSON
+} from '@simplewebauthn/browser';
+
 const API_BASE = '/api/v1';
 
 export class ApiError extends Error {
@@ -25,6 +31,14 @@ interface AuthSessionResponse {
   email?: string;
   tempToken?: string;
   message?: string;
+}
+
+interface WebAuthnCredentialsResponse {
+  credentials: WebAuthnCredential[];
+}
+
+interface WebAuthnCredentialDeleteResponse {
+  message: string;
 }
 
 interface RegisterPayload {
@@ -71,7 +85,7 @@ const endpointsWithoutRefresh = [
   '/auth/forgot-password',
   '/auth/reset-password',
   '/auth/webauthn/authenticate/options',
-'/auth/webauthn/authenticate/verify',
+  '/auth/webauthn/authenticate/verify'
 ];
 
 const shouldAttemptRefresh = (endpoint: string): boolean => {
@@ -108,7 +122,6 @@ async function request<T>(
   allowRefresh = true
 ): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
-
   const headers = new Headers(options.headers);
 
   if (!headers.has('Content-Type')) {
@@ -163,7 +176,10 @@ async function request<T>(
 
 export const api = {
   get: <T>(endpoint: string, headers?: HeadersInit) =>
-    request<T>(endpoint, { method: 'GET', headers }),
+    request<T>(endpoint, {
+      method: 'GET',
+      headers
+    }),
 
   post: <T>(endpoint: string, body?: any, headers?: HeadersInit) =>
     request<T>(endpoint, {
@@ -180,7 +196,21 @@ export const api = {
     }),
 
   delete: <T>(endpoint: string, headers?: HeadersInit) =>
-    request<T>(endpoint, { method: 'DELETE', headers })
+    request<T>(endpoint, {
+      method: 'DELETE',
+      headers
+    }),
+
+  deleteWithBody: <T>(
+    endpoint: string,
+    body: unknown,
+    headers?: HeadersInit
+  ) =>
+    request<T>(endpoint, {
+      method: 'DELETE',
+      body: JSON.stringify(body),
+      headers
+    })
 };
 
 export const authApi = {
@@ -194,7 +224,10 @@ export const authApi = {
     api.post<AuthSessionResponse>('/auth/verify-email', payload),
 
   resendVerification: (email: string) =>
-    api.post<ResendVerificationResponse>('/auth/resend-verification', { email }),
+    api.post<ResendVerificationResponse>(
+      '/auth/resend-verification',
+      { email }
+    ),
 
   verifyMfa: (payload: {
     email: string;
@@ -219,7 +252,10 @@ export const authApi = {
   forgotPassword: (email: string) =>
     api.post<any>('/auth/forgot-password', { email }),
 
-  resetPassword: (payload: { token: string; newPassword: string }) =>
+  resetPassword: (payload: {
+    token: string;
+    newPassword: string;
+  }) =>
     api.post<any>('/auth/reset-password', payload),
 
   logout: () =>
@@ -230,20 +266,53 @@ export const authApi = {
 
   refreshToken: () =>
     api.post<any>('/auth/refresh-token'),
-  getWebAuthnAuthenticationOptions: (email: string) =>
-  api.post<Parameters<typeof startAuthentication>[0]['optionsJSON']>(
-    '/auth/webauthn/authenticate/options',
-    { email }
-  ),
 
-verifyWebAuthnAuthentication: (payload: {
-  email: string;
-  response: AuthenticationResponseJSON;
-}) =>
-  api.post<AuthSessionResponse>(
-    '/auth/webauthn/authenticate/verify',
-    payload
-  ),
+  // WebAuthn authentication
+  getWebAuthnAuthenticationOptions: (email: string) =>
+    api.post<Parameters<typeof startAuthentication>[0]['optionsJSON']>(
+      '/auth/webauthn/authenticate/options',
+      { email }
+    ),
+
+  verifyWebAuthnAuthentication: (payload: {
+    email: string;
+    response: AuthenticationResponseJSON;
+  }) =>
+    api.post<AuthSessionResponse>(
+      '/auth/webauthn/authenticate/verify',
+      payload
+    ),
+
+  // WebAuthn registration
+  getWebAuthnRegistrationOptions: (password: string) =>
+    api.post<Parameters<typeof startRegistration>[0]['optionsJSON']>(
+      '/auth/webauthn/register/options',
+      { password }
+    ),
+
+  verifyWebAuthnRegistration: (payload: {
+    response: RegistrationResponseJSON;
+    credentialName?: string;
+  }) =>
+    api.post<unknown>(
+      '/auth/webauthn/register/verify',
+      payload
+    ),
+
+  // WebAuthn credential management
+  getWebAuthnCredentials: () =>
+    api.get<WebAuthnCredentialsResponse>(
+      '/auth/webauthn/credentials'
+    ),
+
+  deleteWebAuthnCredential: (
+    credentialId: string,
+    password: string
+  ) =>
+    api.deleteWithBody<WebAuthnCredentialDeleteResponse>(
+      `/auth/webauthn/credentials/${encodeURIComponent(credentialId)}`,
+      { password }
+    )
 };
 
 export const usersApi = {
@@ -273,7 +342,10 @@ export const usersApi = {
   create: (data: any) =>
     api.post<any>('/users', data),
 
-  updateStatus: (id: string, payload: { status: string; reason: string }) =>
+  updateStatus: (
+    id: string,
+    payload: { status: string; reason: string }
+  ) =>
     api.put<any>(`/users/${id}/status`, payload),
 
   updateProfile: (data: any) =>
@@ -336,7 +408,10 @@ export const auditApi = {
 };
 
 export const alertsApi = {
-  list: (params?: { status?: string; severity?: string }) => {
+  list: (params?: {
+    status?: string;
+    severity?: string;
+  }) => {
     const query = new URLSearchParams();
 
     if (params?.status) query.append('status', params.status);
@@ -373,7 +448,10 @@ export const backupsApi = {
 };
 
 export const incidentsApi = {
-  list: (params?: { status?: string; severity?: string }) => {
+  list: (params?: {
+    status?: string;
+    severity?: string;
+  }) => {
     const query = new URLSearchParams();
 
     if (params?.status) query.append('status', params.status);

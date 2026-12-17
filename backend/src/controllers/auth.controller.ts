@@ -72,9 +72,17 @@ const resetPasswordSchema = z.object({
     .regex(/[^A-Za-z0-9]/)
 });
 
+const webAuthnRegistrationOptionsSchema = z.object({
+  password: z.string().min(1)
+});
+
 const webAuthnRegistrationVerifySchema = z.object({
   response: z.any(),
   credentialName: z.string().trim().min(1).max(100).optional()
+});
+
+const webAuthnCredentialDeleteSchema = z.object({
+  password: z.string().min(1)
 });
 
 const webAuthnAuthenticationOptionsSchema = z.object({
@@ -907,6 +915,9 @@ export class AuthController {
       return;
     }
 
+    const { password } =
+      webAuthnRegistrationOptionsSchema.parse(req.body);
+
     const user = await prisma.user.findUnique({
       where: { id: req.user.id }
     });
@@ -917,6 +928,32 @@ export class AuthController {
         error: {
           message: 'Only active accounts can register security keys.',
           code: 'ACCOUNT_NOT_ACTIVE'
+        }
+      });
+      return;
+    }
+
+    const passwordValid = await CryptoService.verifyPassword(
+      password,
+      user.passwordHash
+    );
+
+    if (!passwordValid) {
+      await AuditService.log({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: 'WEBAUTHN_REGISTRATION_REAUTH_FAILED',
+        resource: 'AUTH',
+        status: 'FAILURE',
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent')
+      });
+
+      res.status(401).json({
+        success: false,
+        error: {
+          message: 'Incorrect password. Passkey registration was not started.',
+          code: 'INVALID_PASSWORD'
         }
       });
       return;
@@ -1000,6 +1037,172 @@ export class AuthController {
       data: {
         message: 'Security key registered successfully.',
         credential
+      }
+    });
+  }
+
+  // --------------------------------------------------
+  // WebAuthn / FIDO2 credential management
+  // --------------------------------------------------
+
+  static async listWebAuthnCredentials(
+    req: AuthenticatedRequest,
+    res: Response
+  ): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Unauthorized.' }
+      });
+      return;
+    }
+
+    const credentials = await prisma.webAuthnCredential.findMany({
+      where: { userId: req.user.id },
+      select: {
+        id: true,
+        name: true,
+        deviceType: true,
+        backedUp: true,
+        createdAt: true,
+        lastUsedAt: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { credentials }
+    });
+  }
+
+  static async deleteWebAuthnCredential(
+    req: AuthenticatedRequest,
+    res: Response
+  ): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Unauthorized.' }
+      });
+      return;
+    }
+
+    const { password } =
+      webAuthnCredentialDeleteSchema.parse(req.body);
+
+    const credentialId = req.params.id;
+
+    if (!credentialId) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'A credential ID is required.' }
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id }
+    });
+
+    if (!user || user.status !== AccountStatus.ACTIVE) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Account is not active.',
+          code: 'ACCOUNT_NOT_ACTIVE'
+        }
+      });
+      return;
+    }
+
+    const passwordValid = await CryptoService.verifyPassword(
+      password,
+      user.passwordHash
+    );
+
+    if (!passwordValid) {
+      await AuditService.log({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: 'WEBAUTHN_CREDENTIAL_DELETE_REAUTH_FAILED',
+        resource: 'AUTH',
+        resourceId: credentialId,
+        status: 'FAILURE',
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent')
+      });
+
+      res.status(401).json({
+        success: false,
+        error: {
+          message: 'Incorrect password. The security key was not deleted.',
+          code: 'INVALID_PASSWORD'
+        }
+      });
+      return;
+    }
+
+    const credential = await prisma.webAuthnCredential.findFirst({
+      where: {
+        id: credentialId,
+        userId: user.id
+      },
+      select: {
+        id: true,
+        name: true
+      }
+    });
+
+    if (!credential) {
+      res.status(404).json({
+        success: false,
+        error: {
+          message: 'Security key not found.',
+          code: 'CREDENTIAL_NOT_FOUND'
+        }
+      });
+      return;
+    }
+
+    const deleted = await prisma.webAuthnCredential.deleteMany({
+      where: {
+        id: credential.id,
+        userId: user.id
+      }
+    });
+
+    if (deleted.count !== 1) {
+      res.status(404).json({
+        success: false,
+        error: {
+          message: 'Security key could not be found or was already deleted.',
+          code: 'CREDENTIAL_NOT_FOUND'
+        }
+      });
+      return;
+    }
+
+    await AuditService.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'WEBAUTHN_CREDENTIAL_DELETED',
+      resource: 'AUTH',
+      resourceId: credential.id,
+      status: 'SUCCESS',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+      metadata: {
+        credentialName: credential.name
+      }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        message: 'Security key deleted successfully.'
       }
     });
   }
